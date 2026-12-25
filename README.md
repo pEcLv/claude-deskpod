@@ -22,33 +22,7 @@
 
 ## 系统架构
 
-```mermaid
-flowchart LR
-    subgraph Host["你的电脑（宿主机：Windows / macOS / Linux）"]
-        Browser["本机浏览器<br/>http://127.0.0.1:3000<br/>看桌面 · 本机输入法打字"]
-        HostRun["真机性能（可选）<br/>编译 · 剪视频 · 重型工具<br/>共享目录双向可见"]
-        HostProxy["代理软件 / 上游节点<br/>Clash / Mihomo / sing-box / v2ray<br/>SOCKS5 或 HTTP 端口"]
-    end
-
-    subgraph Docker["Docker 隔离层"]
-        subgraph Desktop["desktop 容器（XFCE + Selkies）"]
-            Apps["Chrome + 官方扩展<br/>Claude Desktop · Claude Code"]
-            Iso["无独立网卡 · 无 SYS_ADMIN/NET_ADMIN<br/>en_US.UTF-8 · 独立时区 · 无输入法进程<br/>随机主机名 · 持久化伪造 DMI & machine-id"]
-        end
-
-        subgraph Net["net 容器（sing-box TUN 网关）"]
-            Tun["tun0 接管全部流量与 DNS（远端 DoH）<br/>拒绝私网访问 · 无公网直连出口（Kill-Switch）"]
-        end
-    end
-
-    Internet(("互联网<br/>仅可见代理出口 IP<br/>与容器内环境"))
-
-    Browser <-->|"127.0.0.1 画面串流"| Desktop
-    Desktop -.->|"hostrun SSH（默认关闭，可选）"| HostRun
-    Desktop -->|"共享网络命名空间：全部流量 + DNS"| Net
-    Net -->|"唯一出站"| HostProxy
-    HostProxy -->|"经代理节点出站"| Internet
-```
+![DeskPod 系统架构图](docs/architecture.svg)
 
 ---
 

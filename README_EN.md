@@ -8,6 +8,12 @@ Every packet (TCP, UDP, and DNS) from the desktop container is forced through th
 
 ---
 
+## Architecture
+
+![DeskPod Architecture](docs/architecture_en.svg)
+
+---
+
 ## Features
 
 - **Mandatory Transparent Proxy + Kill-Switch**: `desktop` shares `net`'s network namespace (`network_mode: "service:net"`), has no network interface of its own, and has no `NET_ADMIN` or `SYS_ADMIN` capabilities. All DNS queries are hijacked by `tun0` and sent via DoH (`1.1.1.1`) through your upstream proxy. If the upstream proxy drops, the desktop loses network instead of leaking your real IP.
