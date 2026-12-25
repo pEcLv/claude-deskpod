@@ -112,6 +112,7 @@ Categories=Utility;"
 BOOKMARKS="${USER_HOME}/.config/gtk-3.0/bookmarks"
 if [ ! -f "${BOOKMARKS}" ]; then
   cat > "${BOOKMARKS}" <<EOF
+file:///workspace/share Share
 file:///workspace/code Code
 file:///workspace/Desktop Host Desktop
 file:///workspace/Downloads Host Downloads

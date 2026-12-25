@@ -65,6 +65,7 @@ services:
       DP_HOST_DESKTOP_DIR: ${DP_HOST_DESKTOP_DIR:-}
       DP_HOST_DOWNLOADS_DIR: ${DP_HOST_DOWNLOADS_DIR:-}
       DP_HOST_CODE_DIR: ${DP_HOST_CODE_DIR:-}
+      DP_HOST_SHARE_DIR: ${DP_HOST_SHARE_DIR:-}
       DP_HOSTRUN_USER: ${DP_HOSTRUN_USER:-}
       DP_HOSTRUN_SSH_PORT: ${DP_HOSTRUN_SSH_PORT:-22}
       # Selkies / webtop streaming tuning: native browser cursor, multithreaded
@@ -83,6 +84,13 @@ services:
       SELKIES_PAINT_OVER_JPEG_QUALITY: "100,1-100"
       SELKIES_CPU_ENCODE_THREADING: "true"
       SELKIES_FRAMERATE: "60,8-120"
+      # Bidirectional seamless text + image clipboard and sidebar file transfer
+      SELKIES_ENABLE_CLIPBOARD: "true"
+      SELKIES_ENABLE_BINARY_CLIPBOARD: "true"
+      SELKIES_CLIPBOARD_SEAMLESS: "true"
+      SELKIES_CLIPBOARD_SEND: "true"
+      SELKIES_CLIPBOARD_RECEIVE: "true"
+      SELKIES_FILE_TRANSFERS: "upload,download"
       # Browser tab title and the name used when installing the page as an app.
       TITLE: ${DP_UI_TITLE:-Desktop}
     shm_size: "2gb"
@@ -101,6 +109,7 @@ services:
       - ${DP_DESKTOP_DIR:-scratch-desktop}:/workspace/Desktop
       - ${DP_DOWNLOADS_DIR:-scratch-downloads}:/workspace/Downloads
       - ${DP_CODE_DIR:-scratch-code}:/workspace/code
+      - ${DP_SHARE_DIR:-scratch-share}:/workspace/share
     # No privileged mode, no docker.sock, no host devices. Default capabilities
     # exclude SYS_ADMIN / NET_ADMIN / SYS_TIME / SYS_PTRACE.
     mem_limit: ${DP_MEM_LIMIT:-6g}
@@ -120,3 +129,5 @@ volumes:
     name: deskpod-scratch-downloads
   scratch-code:
     name: deskpod-scratch-code
+  scratch-share:
+    name: deskpod-scratch-share

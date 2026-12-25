@@ -1,7 +1,8 @@
-# local configuration & secrets
+# local configuration, shared folder & secrets
 .env
 instances/
 proxy/sing-box.json
+share/
 *.bak
 
 # build / test output
