@@ -10,7 +10,7 @@ Every packet (TCP, UDP, and DNS) from the desktop container is forced through th
 
 ## Architecture
 
-![DeskPod Architecture](docs/architecture_en.svg)
+![DeskPod Architecture](docs/architecture_en.png)
 
 ---
 

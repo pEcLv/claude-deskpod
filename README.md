@@ -10,7 +10,7 @@
 
 ## 系统架构
 
-![DeskPod 系统架构图](docs/architecture.svg)
+![DeskPod 系统架构图](docs/architecture.png)
 
 ---
 
@@ -210,8 +210,8 @@ claude-deskpod/
 ├── LICENSE                               # MIT 开源协议
 ├── README.md / README_EN.md              # 中英文文档
 ├── docs/
-│   ├── architecture.svg                  # 中文矢量架构图
-│   └── architecture_en.svg               # 英文矢量架构图
+│   ├── architecture.png                  # 中文高清架构图（附 SVG 源文件）
+│   └── architecture_en.png               # 英文高清架构图（附 SVG 源文件）
 ├── bin/
 │   └── deskpod                           # macOS / Linux 统一 CLI
 ├── windows/

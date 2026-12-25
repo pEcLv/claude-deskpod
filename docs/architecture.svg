@@ -1,134 +1,106 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" role="img" aria-label="DeskPod Architecture Diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 676" width="1120" height="676" role="img" aria-label="DeskPod 隔离架构图">
   <defs>
-    <style>
-      .font { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
-      .title-lg { font-size: 22px; font-weight: 700; fill: #1E293B; }
-      .subtitle { font-size: 14px; font-weight: 400; fill: #64748B; }
-      .card-title { font-size: 16.5px; font-weight: 700; fill: #0F172A; }
-      .card-text { font-size: 12.8px; font-weight: 400; fill: #475569; }
-      .docker-title { font-size: 15.5px; font-weight: 700; fill: #1D4ED8; }
-      .desk-title { font-size: 18px; font-weight: 700; fill: #1E293B; }
-      .pill-text { font-size: 13.5px; font-weight: 600; fill: #FFFFFF; }
-      .desk-text { font-size: 13.5px; font-weight: 500; fill: #451A03; }
-      .desk-sub { font-size: 12px; font-weight: 400; fill: #92400E; }
-      .net-title { font-size: 19px; font-weight: 700; fill: #FFFFFF; }
-      .net-text { font-size: 13.5px; font-weight: 400; fill: #FFE4E6; }
-      .net-sub { font-size: 12px; font-weight: 400; fill: #FDA4AF; }
-      .inet-title { font-size: 20px; font-weight: 700; fill: #0F172A; }
-      .inet-text { font-size: 13.5px; font-weight: 400; fill: #475569; }
-      .inet-em { font-size: 13.5px; font-weight: 700; fill: #7F1D1D; }
-      .lbl-blue { font-size: 13px; font-weight: 600; fill: #1D4ED8; }
-      .lbl-green { font-size: 13px; font-weight: 600; fill: #15803D; }
-      .lbl-green-sm { font-size: 12px; font-weight: 500; fill: #15803D; }
-      .lbl-red { font-size: 13px; font-weight: 600; fill: #7F1D1D; }
-    </style>
-
-    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
-    </filter>
-
-    <marker id="arrow-blue-end" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 1 L 9 5 L 0 9 z" fill="#2563EB"/>
+    <marker id="ab-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#2F6FED"/>
     </marker>
-    <marker id="arrow-blue-start" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 10 1 L 1 5 L 10 9 z" fill="#2563EB"/>
+    <marker id="ab-start" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 10 1 L 1 5 L 10 9 z" fill="#2F6FED"/>
     </marker>
-    <marker id="arrow-green-end" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 1 L 9 5 L 0 9 z" fill="#16A34A"/>
+    <marker id="ag-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#35A853"/>
     </marker>
-    <marker id="arrow-red-end" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 1 L 9 5 L 0 9 z" fill="#7F1D1D"/>
+    <marker id="ar-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#6A1527"/>
     </marker>
   </defs>
 
-  <!-- Background -->
-  <rect width="1200" height="720" fill="#FFFFFF"/>
+  <!-- White Canvas -->
+  <rect width="1120" height="676" fill="#FFFFFF"/>
 
-  <!-- Outer Host Container -->
-  <rect x="28" y="24" width="904" height="672" rx="22" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
-  <text x="56" y="66" class="font title-lg">你的电脑（宿主机）</text>
-  <text x="262" y="65" class="font subtitle">Windows / macOS / Linux · 真实的硬件、网络与中文环境都在这一层</text>
+  <!-- Outer Host Box -->
+  <rect x="34" y="28" width="828" height="626" rx="18" fill="#F4F5F7" stroke="#C5CBD3" stroke-width="1.6"/>
+  <text x="64" y="68" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="20" font-weight="700" fill="#22252A">你的电脑（宿主机）</text>
+  <text x="256" y="67" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans CJK SC', sans-serif" font-size="13.5" fill="#6B7280">macOS / Windows / Linux，真实的硬件、网络、中文环境都在这一层</text>
 
   <!-- Left Card 1: Browser -->
-  <rect x="56" y="132" width="238" height="124" rx="14" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.8" filter="url(#shadow)"/>
-  <circle cx="80" cy="166" r="8" fill="#2563EB"/>
-  <text x="98" y="172" class="font card-title">你的浏览器</text>
-  <text x="72" y="204" class="font card-text">打开 127.0.0.1:3000</text>
-  <text x="72" y="229" class="font card-text">看桌面 · 用本机输入法打字</text>
+  <rect x="64" y="138" width="214" height="112" rx="12" fill="#FFFFFF" stroke="#8E97A4" stroke-width="1.6"/>
+  <circle cx="88" cy="169" r="7.5" fill="#2F6FED"/>
+  <text x="104" y="175" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="16" font-weight="700" fill="#22252A">你的浏览器</text>
+  <text x="80" y="205" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12.5" fill="#555E6B">打开 127.0.0.1:3000</text>
+  <text x="80" y="227" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12.5" fill="#555E6B">看桌面、用本机输入法打字</text>
 
   <!-- Left Card 2: Host Performance -->
-  <rect x="56" y="296" width="238" height="124" rx="14" fill="#FFFFFF" stroke="#22C55E" stroke-width="2" filter="url(#shadow)"/>
-  <circle cx="80" cy="330" r="8" fill="#16A34A"/>
-  <text x="98" y="336" class="font card-title">真机性能（可选）</text>
-  <text x="72" y="368" class="font card-text">编译 · 剪视频 · 跑重型工具</text>
-  <text x="72" y="393" class="font card-text">共享目录两边都看得到</text>
+  <rect x="64" y="292" width="214" height="112" rx="12" fill="#FFFFFF" stroke="#35A853" stroke-width="1.8"/>
+  <circle cx="88" cy="323" r="7.5" fill="#2E9B4B"/>
+  <text x="104" y="329" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="16" font-weight="700" fill="#22252A">真机性能（身体）</text>
+  <text x="80" y="359" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12.5" fill="#555E6B">编译 · 剪视频 · 跑工具</text>
+  <text x="80" y="381" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12.5" fill="#555E6B">共享目录两边都看得到</text>
 
   <!-- Left Card 3: Proxy Software -->
-  <rect x="56" y="482" width="238" height="132" rx="14" fill="#FFFFFF" stroke="#7F1D1D" stroke-width="2" filter="url(#shadow)"/>
-  <circle cx="80" cy="516" r="8" fill="#7F1D1D"/>
-  <text x="98" y="522" class="font card-title">代理软件 / 上游节点</text>
-  <text x="72" y="554" class="font card-text">Clash Verge / Mihomo / sing-box</text>
-  <text x="72" y="579" class="font card-text">本机端口 或 VPS 链式落地 IP</text>
+  <rect x="64" y="458" width="214" height="118" rx="12" fill="#FFFFFF" stroke="#6A1527" stroke-width="1.8"/>
+  <circle cx="88" cy="489" r="7.5" fill="#6A1527"/>
+  <text x="104" y="495" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="16" font-weight="700" fill="#22252A">代理软件 / 上游</text>
+  <text x="80" y="525" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12.5" fill="#555E6B">Clash / Mihomo / sing-box</text>
+  <text x="80" y="547" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12" fill="#555E6B">本地端口 或 链式 VPS 落地 IP</text>
 
-  <!-- Docker Isolation Layer -->
-  <rect x="430" y="92" width="474" height="552" rx="20" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2" stroke-dasharray="8 6"/>
-  <text x="454" y="124" class="font docker-title">Docker 隔离层（DeskPod）</text>
+  <!-- Center Docker Isolation Layer -->
+  <rect x="406" y="90" width="432" height="506" rx="16" fill="#EEF5FE" stroke="#3B82F6" stroke-width="1.8" stroke-dasharray="7 5"/>
+  <text x="426" y="119" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="14.5" font-weight="700" fill="#2563EB">Docker Desktop（隔离层）</text>
 
   <!-- Desktop Container -->
-  <rect x="454" y="144" width="426" height="270" rx="16" fill="#FEF9E7" stroke="#D97706" stroke-width="2.5" filter="url(#shadow)"/>
-  <text x="667" y="182" text-anchor="middle" class="font desk-title">desktop 容器 · 隔离桌面（XFCE + Selkies）</text>
+  <rect x="428" y="136" width="388" height="252" rx="16" fill="#FDF3D7" stroke="#C59B38" stroke-width="2.5"/>
+  <text x="622" y="174" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="18.5" font-weight="700" fill="#22252A">desktop 容器 · DeskPod（大脑）</text>
 
-  <!-- App Pills -->
-  <rect x="476" y="200" width="120" height="32" rx="16" fill="#EA580C"/>
-  <text x="536" y="221" text-anchor="middle" class="font pill-text">Claude 桌面版</text>
+  <!-- Three Terracotta App Pills -->
+  <rect x="446" y="192" width="110" height="32" rx="16" fill="#D96B43"/>
+  <text x="501" y="213" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13" font-weight="600" fill="#FFFFFF">Claude 桌面版</text>
 
-  <rect x="610" y="200" width="112" height="32" rx="16" fill="#EA580C"/>
-  <text x="666" y="221" text-anchor="middle" class="font pill-text">Claude Code</text>
+  <rect x="567" y="192" width="110" height="32" rx="16" fill="#D96B43"/>
+  <text x="622" y="213" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13" font-weight="600" fill="#FFFFFF">Claude Code</text>
 
-  <rect x="736" y="200" width="122" height="32" rx="16" fill="#EA580C"/>
-  <text x="797" y="221" text-anchor="middle" class="font pill-text">Chrome + 插件</text>
+  <rect x="688" y="192" width="110" height="32" rx="16" fill="#D96B43"/>
+  <text x="743" y="213" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13" font-weight="600" fill="#FFFFFF">Chrome + 插件</text>
 
-  <!-- Desktop Isolation Details -->
-  <text x="667" y="266" text-anchor="middle" class="font desk-text">没有独立网卡，也无改网络与改时钟权限</text>
-  <text x="667" y="294" text-anchor="middle" class="font desk-text">洛杉矶时区 · en_US.UTF-8 英文环境 · 无输入法进程</text>
-  <text x="667" y="322" text-anchor="middle" class="font desk-text">主机名、DMI 硬件身份、machine-id 每台持久化随机</text>
-  <text x="667" y="350" text-anchor="middle" class="font desk-text">看不到真机 Wi-Fi / 蓝牙与硬件信息 · 支持一机多开</text>
-  <text x="667" y="384" text-anchor="middle" class="font desk-sub">（可一键关闭预装开关，构建极简通用隔离桌面）</text>
+  <!-- Desktop Description Lines -->
+  <text x="622" y="262" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13" fill="#4A3413">没有自己的网卡，也没有改网络和时钟的权限</text>
+  <text x="622" y="288" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13" fill="#4A3413">洛杉矶时区 · 英文环境 · 没有输入法进程</text>
+  <text x="622" y="314" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13" fill="#4A3413">主机名、硬件身份、machine-id 每台随机</text>
+  <text x="622" y="340" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13" fill="#4A3413">看不到真机的 Wi-Fi、蓝牙和硬件信息</text>
+  <text x="622" y="367" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="11.5" fill="#8C6A2B">支持一机多开 · 可选裁剪为极简通用隔离桌面</text>
 
   <!-- Net Container -->
-  <rect x="454" y="482" width="426" height="142" rx="16" fill="#6B1226" stroke="#4C0519" stroke-width="2" filter="url(#shadow)"/>
-  <text x="667" y="518" text-anchor="middle" class="font net-title">net 容器 · 透明代理网关</text>
-  <text x="667" y="552" text-anchor="middle" class="font net-text">sing-box TUN 接管全部流量，DNS 走远端 DoH 代理</text>
-  <text x="667" y="578" text-anchor="middle" class="font net-text">拒绝私网扫描 · 无公网直连出口（代理一断立即断网）</text>
-  <text x="667" y="604" text-anchor="middle" class="font net-sub">支持本机 SOCKS5 / HTTP · 独享 VPS · 两跳链式代理</text>
+  <rect x="428" y="448" width="388" height="130" rx="16" fill="#6A1527"/>
+  <text x="622" y="486" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="18.5" font-weight="700" fill="#FFFFFF">net 容器 · 网关</text>
+  <text x="622" y="520" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13" fill="#FBE8EB">sing-box TUN 接管全部流量，DNS 也走代理</text>
+  <text x="622" y="547" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13" fill="#FBE8EB">没有直连出口：代理一断，容器直接断网</text>
 
-  <!-- Internet Circle -->
-  <circle cx="1074" cy="366" r="102" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2" filter="url(#shadow)"/>
-  <text x="1074" y="322" text-anchor="middle" class="font inet-title">互联网</text>
-  <text x="1074" y="350" text-anchor="middle" class="font inet-text">claude.ai 等目标服务</text>
-  <text x="1074" y="384" text-anchor="middle" class="font inet-text">能看到的只有：</text>
-  <text x="1074" y="408" text-anchor="middle" class="font inet-em">代理出口 IP</text>
-  <text x="1074" y="430" text-anchor="middle" class="font inet-text">+ 隔离容器环境</text>
+  <!-- Right Internet Circle -->
+  <circle cx="992" cy="342" r="96" fill="#FFFFFF" stroke="#8E97A4" stroke-width="1.8"/>
+  <text x="992" y="298" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="18.5" font-weight="700" fill="#22252A">互联网</text>
+  <text x="992" y="324" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13.5" fill="#4B5563">claude.ai</text>
+  <text x="992" y="357" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13" fill="#374151">能看到的只有：</text>
+  <text x="992" y="381" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13" font-weight="600" fill="#374151">代理出口 IP</text>
+  <text x="992" y="404" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="13" fill="#374151">+ 隔离容器环境</text>
 
   <!-- Arrows -->
   <!-- 1. Browser <-> Desktop -->
-  <line x1="298" y1="194" x2="450" y2="194" stroke="#2563EB" stroke-width="2.5" marker-start="url(#arrow-blue-start)" marker-end="url(#arrow-blue-end)"/>
-  <text x="374" y="180" text-anchor="middle" class="font lbl-blue">Selkies 画面串流</text>
+  <line x1="282" y1="194" x2="424" y2="194" stroke="#2F6FED" stroke-width="2.2" marker-start="url(#ab-start)" marker-end="url(#ab-end)"/>
+  <text x="353" y="180" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12.5" font-weight="600" fill="#2F6FED">画面串流</text>
 
-  <!-- 2. Desktop -> Host Performance (optional) -->
-  <line x1="454" y1="358" x2="298" y2="358" stroke="#16A34A" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#arrow-green-end)"/>
-  <text x="374" y="344" text-anchor="middle" class="font lbl-green">hostrun (SSH)</text>
-  <text x="374" y="378" text-anchor="middle" class="font lbl-green-sm">重活交回 · 默认关闭</text>
+  <!-- 2. Desktop -> Host Performance -->
+  <line x1="428" y1="348" x2="282" y2="348" stroke="#35A853" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#ag-end)"/>
+  <text x="353" y="320" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12.5" font-weight="600" fill="#2E9B4B">hostrun (SSH)</text>
+  <text x="353" y="338" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12" fill="#2E9B4B">重活交回，可选</text>
 
   <!-- 3. Desktop -> Net -->
-  <line x1="667" y1="414" x2="667" y2="478" stroke="#7F1D1D" stroke-width="2.5" marker-end="url(#arrow-red-end)"/>
-  <text x="680" y="452" class="font lbl-red">全部流量 + DNS</text>
+  <line x1="622" y1="388" x2="622" y2="444" stroke="#6A1527" stroke-width="2.2" marker-end="url(#ar-end)"/>
+  <text x="634" y="422" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12.5" font-weight="600" fill="#6A1527">全部流量 + DNS</text>
 
   <!-- 4. Net -> Proxy Software -->
-  <line x1="454" y1="548" x2="298" y2="548" stroke="#7F1D1D" stroke-width="2.5" marker-end="url(#arrow-red-end)"/>
-  <text x="374" y="534" text-anchor="middle" class="font lbl-red">唯一出口</text>
+  <line x1="428" y1="514" x2="282" y2="514" stroke="#6A1527" stroke-width="2.2" marker-end="url(#ar-end)"/>
+  <text x="353" y="500" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12.5" font-weight="600" fill="#6A1527">唯一出口</text>
 
   <!-- 5. Proxy Software -> Internet -->
-  <path d="M 175 614 L 175 670 L 1074 670 L 1074 472" fill="none" stroke="#7F1D1D" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow-red-end)"/>
-  <text x="667" y="661" text-anchor="middle" class="font lbl-red">经代理节点 / 链式落地 IP 出去</text>
+  <path d="M 171 576 L 171 632 L 992 632 L 992 442" fill="none" stroke="#6A1527" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ar-end)"/>
+  <text x="580" y="621" text-anchor="middle" font-family="'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', sans-serif" font-size="12.5" font-weight="600" fill="#6A1527">经代理节点出去</text>
 </svg>

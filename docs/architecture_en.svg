@@ -1,128 +1,100 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" role="img" aria-label="DeskPod Architecture Diagram">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 676" width="1120" height="676" role="img" aria-label="DeskPod Architecture Diagram">
   <defs>
-    <style>
-      .font { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-      .title-lg { font-size: 21px; font-weight: 700; fill: #1E293B; }
-      .subtitle { font-size: 13.5px; font-weight: 400; fill: #64748B; }
-      .card-title { font-size: 15.5px; font-weight: 700; fill: #0F172A; }
-      .card-text { font-size: 12.5px; font-weight: 400; fill: #475569; }
-      .docker-title { font-size: 15px; font-weight: 700; fill: #1D4ED8; }
-      .desk-title { font-size: 17.5px; font-weight: 700; fill: #1E293B; }
-      .pill-text { font-size: 13px; font-weight: 600; fill: #FFFFFF; }
-      .desk-text { font-size: 13px; font-weight: 500; fill: #451A03; }
-      .desk-sub { font-size: 12px; font-weight: 400; fill: #92400E; }
-      .net-title { font-size: 18.5px; font-weight: 700; fill: #FFFFFF; }
-      .net-text { font-size: 13px; font-weight: 400; fill: #FFE4E6; }
-      .net-sub { font-size: 12px; font-weight: 400; fill: #FDA4AF; }
-      .inet-title { font-size: 19px; font-weight: 700; fill: #0F172A; }
-      .inet-text { font-size: 13px; font-weight: 400; fill: #475569; }
-      .inet-em { font-size: 13.5px; font-weight: 700; fill: #7F1D1D; }
-      .lbl-blue { font-size: 12.5px; font-weight: 600; fill: #1D4ED8; }
-      .lbl-green { font-size: 12.5px; font-weight: 600; fill: #15803D; }
-      .lbl-green-sm { font-size: 11.5px; font-weight: 500; fill: #15803D; }
-      .lbl-red { font-size: 12.5px; font-weight: 600; fill: #7F1D1D; }
-    </style>
-
-    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
-    </filter>
-
-    <marker id="arrow-blue-end" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 1 L 9 5 L 0 9 z" fill="#2563EB"/>
+    <marker id="ab-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#2F6FED"/>
     </marker>
-    <marker id="arrow-blue-start" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 10 1 L 1 5 L 10 9 z" fill="#2563EB"/>
+    <marker id="ab-start" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 10 1 L 1 5 L 10 9 z" fill="#2F6FED"/>
     </marker>
-    <marker id="arrow-green-end" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 1 L 9 5 L 0 9 z" fill="#16A34A"/>
+    <marker id="ag-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#35A853"/>
     </marker>
-    <marker id="arrow-red-end" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 0 1 L 9 5 L 0 9 z" fill="#7F1D1D"/>
+    <marker id="ar-end" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#6A1527"/>
     </marker>
   </defs>
 
-  <rect width="1200" height="720" fill="#FFFFFF"/>
+  <rect width="1120" height="676" fill="#FFFFFF"/>
 
-  <!-- Outer Host Container -->
-  <rect x="28" y="24" width="904" height="672" rx="22" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
-  <text x="56" y="66" class="font title-lg">Your Host Machine</text>
-  <text x="258" y="65" class="font subtitle">Windows / macOS / Linux · Real hardware, local network, and host IME stay here</text>
+  <!-- Outer Host Box -->
+  <rect x="34" y="28" width="828" height="626" rx="18" fill="#F4F5F7" stroke="#C5CBD3" stroke-width="1.6"/>
+  <text x="64" y="68" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="19.5" font-weight="700" fill="#22252A">Your Computer (Host)</text>
+  <text x="278" y="67" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="13" fill="#6B7280">macOS / Windows / Linux · Real hardware, network, and host IME stay here</text>
 
   <!-- Left Card 1: Browser -->
-  <rect x="56" y="132" width="238" height="124" rx="14" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.8" filter="url(#shadow)"/>
-  <circle cx="80" cy="166" r="8" fill="#2563EB"/>
-  <text x="98" y="172" class="font card-title">Your Browser</text>
-  <text x="72" y="204" class="font card-text">Open http://127.0.0.1:3000</text>
-  <text x="72" y="229" class="font card-text">View desktop · type with host IME</text>
+  <rect x="64" y="138" width="214" height="112" rx="12" fill="#FFFFFF" stroke="#8E97A4" stroke-width="1.6"/>
+  <circle cx="88" cy="169" r="7.5" fill="#2F6FED"/>
+  <text x="104" y="175" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="700" fill="#22252A">Your Browser</text>
+  <text x="80" y="205" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12" fill="#555E6B">Open 127.0.0.1:3000</text>
+  <text x="80" y="227" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12" fill="#555E6B">View desktop &amp; use host IME</text>
 
   <!-- Left Card 2: Host Performance -->
-  <rect x="56" y="296" width="238" height="124" rx="14" fill="#FFFFFF" stroke="#22C55E" stroke-width="2" filter="url(#shadow)"/>
-  <circle cx="80" cy="330" r="8" fill="#16A34A"/>
-  <text x="98" y="336" class="font card-title">Host Compute (Optional)</text>
-  <text x="72" y="368" class="font card-text">Builds · transcoding · heavy CLI</text>
-  <text x="72" y="393" class="font card-text">Shared folders visible on both sides</text>
+  <rect x="64" y="292" width="214" height="112" rx="12" fill="#FFFFFF" stroke="#35A853" stroke-width="1.8"/>
+  <circle cx="88" cy="323" r="7.5" fill="#2E9B4B"/>
+  <text x="104" y="329" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#22252A">Host Compute</text>
+  <text x="80" y="359" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12" fill="#555E6B">Builds · transcoding · CLI</text>
+  <text x="80" y="381" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12" fill="#555E6B">Shared dirs visible both sides</text>
 
   <!-- Left Card 3: Proxy Software -->
-  <rect x="56" y="482" width="238" height="132" rx="14" fill="#FFFFFF" stroke="#7F1D1D" stroke-width="2" filter="url(#shadow)"/>
-  <circle cx="80" cy="516" r="8" fill="#7F1D1D"/>
-  <text x="98" y="522" class="font card-title">Upstream Proxy</text>
-  <text x="72" y="554" class="font card-text">Clash Verge / Mihomo / sing-box</text>
-  <text x="72" y="579" class="font card-text">Local port or chained VPS IP</text>
+  <rect x="64" y="458" width="214" height="118" rx="12" fill="#FFFFFF" stroke="#6A1527" stroke-width="1.8"/>
+  <circle cx="88" cy="489" r="7.5" fill="#6A1527"/>
+  <text x="104" y="495" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="700" fill="#22252A">Upstream Proxy</text>
+  <text x="80" y="525" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12" fill="#555E6B">Clash / Mihomo / sing-box</text>
+  <text x="80" y="547" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="11.5" fill="#555E6B">Local port or chained VPS IP</text>
 
-  <!-- Docker Isolation Layer -->
-  <rect x="430" y="92" width="474" height="552" rx="20" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2" stroke-dasharray="8 6"/>
-  <text x="454" y="124" class="font docker-title">Docker Isolation Layer (DeskPod)</text>
+  <!-- Center Docker Isolation Layer -->
+  <rect x="406" y="90" width="432" height="506" rx="16" fill="#EEF5FE" stroke="#3B82F6" stroke-width="1.8" stroke-dasharray="7 5"/>
+  <text x="426" y="119" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#2563EB">Docker Desktop (Isolation Layer)</text>
 
   <!-- Desktop Container -->
-  <rect x="454" y="144" width="426" height="270" rx="16" fill="#FEF9E7" stroke="#D97706" stroke-width="2.5" filter="url(#shadow)"/>
-  <text x="667" y="182" text-anchor="middle" class="font desk-title">desktop Container · XFCE + Selkies</text>
+  <rect x="428" y="136" width="388" height="252" rx="16" fill="#FDF3D7" stroke="#C59B38" stroke-width="2.5"/>
+  <text x="622" y="174" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="17.5" font-weight="700" fill="#22252A">desktop Container · DeskPod</text>
 
-  <!-- App Pills -->
-  <rect x="472" y="200" width="124" height="32" rx="16" fill="#EA580C"/>
-  <text x="534" y="221" text-anchor="middle" class="font pill-text">Claude Desktop</text>
+  <!-- Three Terracotta App Pills -->
+  <rect x="444" y="192" width="114" height="32" rx="16" fill="#D96B43"/>
+  <text x="501" y="213" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#FFFFFF">Claude Desktop</text>
 
-  <rect x="608" y="200" width="114" height="32" rx="16" fill="#EA580C"/>
-  <text x="665" y="221" text-anchor="middle" class="font pill-text">Claude Code</text>
+  <rect x="567" y="192" width="110" height="32" rx="16" fill="#D96B43"/>
+  <text x="622" y="213" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#FFFFFF">Claude Code</text>
 
-  <rect x="734" y="200" width="128" height="32" rx="16" fill="#EA580C"/>
-  <text x="798" y="221" text-anchor="middle" class="font pill-text">Chrome + Ext</text>
+  <rect x="686" y="192" width="114" height="32" rx="16" fill="#D96B43"/>
+  <text x="743" y="213" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#FFFFFF">Chrome + Ext</text>
 
-  <!-- Desktop Isolation Details -->
-  <text x="667" y="266" text-anchor="middle" class="font desk-text">No own NIC · No SYS_ADMIN / NET_ADMIN / SYS_TIME</text>
-  <text x="667" y="294" text-anchor="middle" class="font desk-text">America/Los_Angeles · en_US.UTF-8 · No IME daemon</text>
-  <text x="667" y="322" text-anchor="middle" class="font desk-text">Persistent random hostname, DMI hardware &amp; machine-id</text>
-  <text x="667" y="350" text-anchor="middle" class="font desk-text">Host Wi-Fi / Bluetooth hidden · Multi-instance ready</text>
-  <text x="667" y="384" text-anchor="middle" class="font desk-sub">(Toggle DP_INSTALL_* flags to build a minimal generic desktop)</text>
+  <!-- Desktop Description Lines -->
+  <text x="622" y="262" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12.5" fill="#4A3413">No own NIC · No network or clock modification caps</text>
+  <text x="622" y="288" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12.5" fill="#4A3413">America/Los_Angeles · en_US.UTF-8 · No IME daemon</text>
+  <text x="622" y="314" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12.5" fill="#4A3413">Random hostname, DMI hardware &amp; machine-id per instance</text>
+  <text x="622" y="340" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12.5" fill="#4A3413">Host Wi-Fi, Bluetooth &amp; hardware remain hidden</text>
+  <text x="622" y="367" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="11.5" fill="#8C6A2B">Multi-instance ready · Toggle DP_INSTALL_* for minimal desktop</text>
 
   <!-- Net Container -->
-  <rect x="454" y="482" width="426" height="142" rx="16" fill="#6B1226" stroke="#4C0519" stroke-width="2" filter="url(#shadow)"/>
-  <text x="667" y="518" text-anchor="middle" class="font net-title">net Container · Transparent Gateway</text>
-  <text x="667" y="552" text-anchor="middle" class="font net-text">sing-box TUN captures all TCP/UDP + DoH DNS via proxy</text>
-  <text x="667" y="578" text-anchor="middle" class="font net-text">Private LAN rejected · No direct fallback (Kill-Switch)</text>
-  <text x="667" y="604" text-anchor="middle" class="font net-sub">Supports local SOCKS5/HTTP · VPS · Chained landing IP</text>
+  <rect x="428" y="448" width="388" height="130" rx="16" fill="#6A1527"/>
+  <text x="622" y="486" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="17.5" font-weight="700" fill="#FFFFFF">net Container · Gateway</text>
+  <text x="622" y="520" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12.5" fill="#FBE8EB">sing-box TUN captures all traffic + remote DoH DNS</text>
+  <text x="622" y="547" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12.5" fill="#FBE8EB">No direct fallback: if proxy drops, container goes offline</text>
 
-  <!-- Internet Circle -->
-  <circle cx="1074" cy="366" r="102" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2" filter="url(#shadow)"/>
-  <text x="1074" y="322" text-anchor="middle" class="font inet-title">Internet</text>
-  <text x="1074" y="350" text-anchor="middle" class="font inet-text">claude.ai &amp; web</text>
-  <text x="1074" y="384" text-anchor="middle" class="font inet-text">Visible only as:</text>
-  <text x="1074" y="408" text-anchor="middle" class="font inet-em">Proxy Exit IP</text>
-  <text x="1074" y="430" text-anchor="middle" class="font inet-text">+ Isolated Container</text>
+  <!-- Right Internet Circle -->
+  <circle cx="992" cy="342" r="96" fill="#FFFFFF" stroke="#8E97A4" stroke-width="1.8"/>
+  <text x="992" y="298" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#22252A">Internet</text>
+  <text x="992" y="324" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="13" fill="#4B5563">claude.ai</text>
+  <text x="992" y="357" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12.5" fill="#374151">Visible only as:</text>
+  <text x="992" y="381" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#374151">Proxy Exit IP</text>
+  <text x="992" y="404" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12.5" fill="#374151">+ Isolated Container</text>
 
   <!-- Arrows -->
-  <line x1="298" y1="194" x2="450" y2="194" stroke="#2563EB" stroke-width="2.5" marker-start="url(#arrow-blue-start)" marker-end="url(#arrow-blue-end)"/>
-  <text x="374" y="180" text-anchor="middle" class="font lbl-blue">Selkies Stream</text>
+  <line x1="282" y1="194" x2="424" y2="194" stroke="#2F6FED" stroke-width="2.2" marker-start="url(#ab-start)" marker-end="url(#ab-end)"/>
+  <text x="353" y="180" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#2F6FED">Screen Stream</text>
 
-  <line x1="454" y1="358" x2="298" y2="358" stroke="#16A34A" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#arrow-green-end)"/>
-  <text x="374" y="344" text-anchor="middle" class="font lbl-green">hostrun (SSH)</text>
-  <text x="374" y="378" text-anchor="middle" class="font lbl-green-sm">Offload · Off by default</text>
+  <line x1="428" y1="348" x2="282" y2="348" stroke="#35A853" stroke-width="2.2" stroke-dasharray="6 5" marker-end="url(#ag-end)"/>
+  <text x="353" y="320" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#2E9B4B">hostrun (SSH)</text>
+  <text x="353" y="338" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="11.5" fill="#2E9B4B">Optional offload</text>
 
-  <line x1="667" y1="414" x2="667" y2="478" stroke="#7F1D1D" stroke-width="2.5" marker-end="url(#arrow-red-end)"/>
-  <text x="680" y="452" class="font lbl-red">All Traffic + DNS</text>
+  <line x1="622" y1="388" x2="622" y2="444" stroke="#6A1527" stroke-width="2.2" marker-end="url(#ar-end)"/>
+  <text x="634" y="422" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#6A1527">All Traffic + DNS</text>
 
-  <line x1="454" y1="548" x2="298" y2="548" stroke="#7F1D1D" stroke-width="2.5" marker-end="url(#arrow-red-end)"/>
-  <text x="374" y="534" text-anchor="middle" class="font lbl-red">Single Egress</text>
+  <line x1="428" y1="514" x2="282" y2="514" stroke="#6A1527" stroke-width="2.2" marker-end="url(#ar-end)"/>
+  <text x="353" y="500" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#6A1527">Single Egress</text>
 
-  <path d="M 175 614 L 175 670 L 1074 670 L 1074 472" fill="none" stroke="#7F1D1D" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow-red-end)"/>
-  <text x="667" y="661" text-anchor="middle" class="font lbl-red">Via Proxy Node / Chained Landing IP</text>
+  <path d="M 171 576 L 171 632 L 992 632 L 992 442" fill="none" stroke="#6A1527" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ar-end)"/>
+  <text x="580" y="621" text-anchor="middle" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#6A1527">Via Proxy Node / Chained Landing IP</text>
 </svg>
