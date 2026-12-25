@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Architecture-aware Chrome/Chromium launcher for DeskPod.
+set -euo pipefail
+
+COMMON_FLAGS=(
+  --no-sandbox
+  --no-first-run
+  --no-default-browser-check
+  --disable-gpu
+  --password-store=basic
+  --lang=en-US
+)
+
+if command -v google-chrome-stable >/dev/null 2>&1; then
+  exec google-chrome-stable "${COMMON_FLAGS[@]}" "$@"
+elif command -v google-chrome >/dev/null 2>&1; then
+  exec google-chrome "${COMMON_FLAGS[@]}" "$@"
+elif command -v chromium >/dev/null 2>&1; then
+  exec chromium "${COMMON_FLAGS[@]}" "$@"
+elif command -v chromium-browser >/dev/null 2>&1; then
+  exec chromium-browser "${COMMON_FLAGS[@]}" "$@"
+else
+  echo "Error: Neither Google Chrome nor Chromium is installed." >&2
+  exit 1
+fi

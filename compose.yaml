@@ -1,0 +1,124 @@
+# DeskPod — an isolated, browser-accessible Linux desktop for Claude Desktop,
+# Claude Code and Chrome. All traffic of the desktop leaves through the `net`
+# sidecar (sing-box TUN), never directly.
+#
+# Instances: the same file can run several isolated desktops on one machine.
+# Each instance has its own env file, project name, port, data volume and
+# sing-box config, for example:
+#   docker compose -p deskpod-work --env-file instances/work/.env up -d
+#
+# Top-level project name (overridden by -p for extra instances).
+name: deskpod
+
+services:
+  # Transparent egress gateway. sing-box creates tun0 and routes every packet
+  # (TCP, UDP, DNS) to the configured upstream proxy/chain. There is no direct
+  # outbound fallback: if the upstream is gone, the desktop simply loses network.
+  net:
+    image: ghcr.io/sagernet/sing-box:latest
+    hostname: ${DP_HOSTNAME:?DP_HOSTNAME is not set - run the setup script first (windows\\setup.bat or bin/deskpod setup)}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - ${DP_SINGBOX_CONFIG:-./proxy/sing-box.json}:/etc/sing-box/config.json:ro
+      - ./proxy/resolv.conf:/etc/resolv.conf:ro
+    command: ["run", "-c", "/etc/sing-box/config.json"]
+    ports:
+      # Loopback only: other devices on the LAN cannot reach this desktop.
+      - "127.0.0.1:${DP_PORT:-3000}:3000"
+    restart: unless-stopped
+
+  # The desktop itself. It has no network interface of its own: it shares the
+  # network namespace of `net`, so there is no route around the TUN gateway.
+  desktop:
+    build:
+      context: ./desktop
+      args:
+        HTTP_PROXY: ${DP_BUILD_PROXY:-}
+        HTTPS_PROXY: ${DP_BUILD_PROXY:-}
+        http_proxy: ${DP_BUILD_PROXY:-}
+        https_proxy: ${DP_BUILD_PROXY:-}
+        NO_PROXY: localhost,127.0.0.1,::1,host.docker.internal
+        no_proxy: localhost,127.0.0.1,::1,host.docker.internal
+        INSTALL_CLAUDE_CODE: ${DP_INSTALL_CLAUDE_CODE:-true}
+        INSTALL_CLAUDE_DESKTOP: ${DP_INSTALL_CLAUDE_DESKTOP:-true}
+        INSTALL_CHROME_EXT: ${DP_INSTALL_CHROME_EXT:-true}
+    image: ${DP_IMAGE:-deskpod-desktop:latest}
+    network_mode: "service:net"
+    depends_on:
+      - net
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TZ: ${DP_TZ:-America/Los_Angeles}
+      LANG: ${DP_LANG:-en_US.UTF-8}
+      LC_ALL: ${DP_LANG:-en_US.UTF-8}
+      LANGUAGE: en_US:en
+      # Handed to deskpod-hostrun-setup (see README); never visible to the
+      # desktop session itself, startwm.sh strips all DP_* variables.
+      DP_INSTANCE: ${DP_INSTANCE:-default}
+      DP_HOST_SKILLS_DIR: ${DP_HOST_SKILLS_DIR:-}
+      DP_HOST_DESKTOP_DIR: ${DP_HOST_DESKTOP_DIR:-}
+      DP_HOST_DOWNLOADS_DIR: ${DP_HOST_DOWNLOADS_DIR:-}
+      DP_HOST_CODE_DIR: ${DP_HOST_CODE_DIR:-}
+      DP_HOSTRUN_USER: ${DP_HOSTRUN_USER:-}
+      DP_HOSTRUN_SSH_PORT: ${DP_HOSTRUN_SSH_PORT:-22}
+      # Selkies / webtop streaming tuning: native browser cursor, multithreaded
+      # x264 4:4:4 at up to 60 fps, high quality JPEG fallback.
+      SELKIES_USE_CSS_SCALING: "false"
+      SELKIES_SCALING_DPI: "96"
+      GDK_SCALE: ${DP_SCALE:-1}
+      QT_SCALE_FACTOR: ${DP_SCALE:-1}
+      SELKIES_USE_BROWSER_CURSORS: "true"
+      SELKIES_MAC_CMD_AS_CTRL: ${DP_MAC_CMD_AS_CTRL:-true}
+      SELKIES_ENCODER: "h264enc,jpeg"
+      SELKIES_VIDEO_CRF: "20,5-50"
+      SELKIES_VIDEO_PAINTOVER_CRF: "12,5-50"
+      SELKIES_VIDEO_FULLCOLOR: "true"
+      SELKIES_JPEG_QUALITY: "92,1-100"
+      SELKIES_PAINT_OVER_JPEG_QUALITY: "100,1-100"
+      SELKIES_CPU_ENCODE_THREADING: "true"
+      SELKIES_FRAMERATE: "60,8-120"
+      # Browser tab title and the name used when installing the page as an app.
+      TITLE: ${DP_UI_TITLE:-Desktop}
+    shm_size: "2gb"
+    # Always mask the DMI directory with a RAM disk: 20-identity writes the
+    # per-install fake hardware identity into it and neither root nor sudo can
+    # unmount it (no SYS_ADMIN in the container).
+    tmpfs:
+      - /sys/devices/virtual/dmi/id:size=1m,mode=0755
+    volumes:
+      # Fixed resolv.conf; queries to 1.1.1.1/8.8.8.8 are captured by tun0 and
+      # answered by sing-box's remote DoH through the upstream proxy.
+      - ./proxy/resolv.conf:/etc/resolv.conf:ro
+      # Persistent user data. DP_DATA_DIR may point to a real host directory;
+      # otherwise the external named volume DP_DATA_VOLUME is used.
+      - ${DP_DATA_DIR:-data}:/config
+      # Optional host directory mappings. Unset ones mount shared empty volumes.
+      - ${DP_SKILLS_DIR:-scratch-skills}:/skills
+      - ${DP_DESKTOP_DIR:-scratch-desktop}:/workspace/Desktop
+      - ${DP_DOWNLOADS_DIR:-scratch-downloads}:/workspace/Downloads
+      - ${DP_CODE_DIR:-scratch-code}:/workspace/code
+    # No privileged mode, no docker.sock, no host devices. Default capabilities
+    # exclude SYS_ADMIN / NET_ADMIN / SYS_TIME / SYS_PTRACE.
+    mem_limit: ${DP_MEM_LIMIT:-6g}
+    restart: unless-stopped
+
+volumes:
+  # external: true protects the data volume from `docker compose down -v`.
+  data:
+    name: ${DP_DATA_VOLUME:-deskpod_config}
+    external: true
+  # Empty placeholder volumes shared by all instances (contain no user data).
+  scratch-skills:
+    name: deskpod-scratch-skills
+  scratch-desktop:
+    name: deskpod-scratch-desktop
+  scratch-downloads:
+    name: deskpod-scratch-downloads
+  scratch-code:
+    name: deskpod-scratch-code

@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# DeskPod s6-overlay init: prepare desktop shortcuts, workspace links,
+# and hand DP_* hostrun hints into a private runtime file before startwm.sh
+# strips all DP_* variables from the user desktop environment.
+set -euo pipefail
+
+USER_HOME="/config"
+DESKTOP_DIR="${USER_HOME}/Desktop"
+RUN_DIR="/run/deskpod"
+USER_UID="${PUID:-1000}"
+USER_GID="${PGID:-1000}"
+
+# 1. Save hostrun hints for deskpod-hostrun-setup (startwm.sh strips DP_* vars)
+mkdir -p "${RUN_DIR}"
+cat > "${RUN_DIR}/hostrun.env" <<EOF
+DP_INSTANCE=$(printf '%q' "${DP_INSTANCE:-default}")
+DP_HOST_SKILLS_DIR=$(printf '%q' "${DP_HOST_SKILLS_DIR:-}")
+DP_HOST_DESKTOP_DIR=$(printf '%q' "${DP_HOST_DESKTOP_DIR:-}")
+DP_HOST_DOWNLOADS_DIR=$(printf '%q' "${DP_HOST_DOWNLOADS_DIR:-}")
+DP_HOST_CODE_DIR=$(printf '%q' "${DP_HOST_CODE_DIR:-}")
+DP_HOSTRUN_USER=$(printf '%q' "${DP_HOSTRUN_USER:-}")
+DP_HOSTRUN_SSH_PORT=$(printf '%q' "${DP_HOSTRUN_SSH_PORT:-22}")
+EOF
+chown "${USER_UID}:${USER_GID}" "${RUN_DIR}" "${RUN_DIR}/hostrun.env"
+chmod 0640 "${RUN_DIR}/hostrun.env"
+
+# 2. Ensure desktop and config directories exist
+mkdir -p "${DESKTOP_DIR}" "${USER_HOME}/.deskpod" "${USER_HOME}/.config/gtk-3.0"
+
+create_launcher() {
+  local filename="$1"
+  local content="$2"
+  local target="${DESKTOP_DIR}/${filename}"
+  if [ ! -f "${target}" ]; then
+    printf '%s\n' "${content}" > "${target}"
+    chmod 0755 "${target}"
+    chown "${USER_UID}:${USER_GID}" "${target}"
+  fi
+}
+
+create_launcher "Chrome.desktop" "[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Chrome
+Comment=Isolated Web Browser
+Exec=/usr/local/bin/deskpod-browser %U
+Icon=google-chrome
+Terminal=false
+Categories=Network;WebBrowser;"
+
+create_launcher "Claude-Desktop.desktop" "[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Claude Desktop
+Comment=Claude Desktop Client
+Exec=/usr/local/bin/deskpod-claude-desktop
+Icon=claude-desktop
+Terminal=false
+Categories=Network;Chat;Utility;"
+
+create_launcher "Claude-Code.desktop" "[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Claude Code
+Comment=Launch Claude Code CLI in /workspace/code
+Exec=xfce4-terminal --working-directory=/workspace/code --title=Claude-Code --hold -e claude
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;Utility;"
+
+create_launcher "Claude-Duet.desktop" "[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Claude Duet
+Comment=Open Claude Duet Web App
+Exec=/usr/local/bin/deskpod-browser --app=https://claude.ai/duet
+Icon=web-browser
+Terminal=false
+Categories=Network;Utility;"
+
+create_launcher "Network-Check.desktop" "[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Network & Identity Check
+Comment=Verify proxy IP, DNS isolation, and hardware identity
+Exec=xfce4-terminal --title=DeskPod-NetCheck --hold -e /usr/local/bin/deskpod-netcheck
+Icon=network-wired
+Terminal=false
+Categories=System;Network;"
+
+create_launcher "Update-Claude.desktop" "[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Update Claude
+Comment=Update Claude Code CLI and Claude Desktop
+Exec=xfce4-terminal --title=Update-Claude --hold -e /usr/local/bin/deskpod-update-claude
+Icon=system-software-update
+Terminal=false
+Categories=System;Utility;"
+
+create_launcher "Reset-Keys.desktop" "[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Reset Stuck Keys
+Comment=Release stuck modifier keys and reset US keymap
+Exec=/usr/local/bin/deskpod-keyfix --reset
+Icon=input-keyboard
+Terminal=false
+Categories=Utility;"
+
+# 3. Add convenient file-manager bookmarks for shared mounts
+BOOKMARKS="${USER_HOME}/.config/gtk-3.0/bookmarks"
+if [ ! -f "${BOOKMARKS}" ]; then
+  cat > "${BOOKMARKS}" <<EOF
+file:///workspace/code Code
+file:///workspace/Desktop Host Desktop
+file:///workspace/Downloads Host Downloads
+file:///skills Skills
+EOF
+  chown "${USER_UID}:${USER_GID}" "${BOOKMARKS}"
+fi
+
+# 4. Ensure ~/.bashrc has clean defaults
+BASHRC="${USER_HOME}/.bashrc"
+if [ ! -f "${BASHRC}" ] || ! grep -q "DESKPOD_SHELL_INIT" "${BASHRC}" 2>/dev/null; then
+  cat >> "${BASHRC}" <<'EOF'
+
+# DESKPOD_SHELL_INIT
+export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"
+EOF
+  chown "${USER_UID}:${USER_GID}" "${BASHRC}"
+fi
+
+chown "${USER_UID}:${USER_GID}" "${DESKTOP_DIR}" "${USER_HOME}/.deskpod" "${USER_HOME}/.config" "${USER_HOME}/.config/gtk-3.0"

@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# DeskPod s6-overlay init: generate and persist per-instance hardware identity
+# (machine-id + DMI SMBIOS fields written into tmpfs /sys/devices/virtual/dmi/id).
+set -euo pipefail
+
+IDENTITY_DIR="/config/.deskpod/identity"
+DMI_DIR="/sys/devices/virtual/dmi/id"
+
+mkdir -p "${IDENTITY_DIR}"
+
+rand_hex() {
+  local bytes="$1"
+  od -An -tx1 -N "${bytes}" /dev/urandom | tr -d ' \n'
+}
+
+rand_alnum_upper() {
+  local len="$1"
+  dd if=/dev/urandom bs=256 count=1 2>/dev/null | LC_ALL=C tr -dc 'A-Z0-9' | cut -c1-"${len}"
+}
+
+rand_uuid_v4() {
+  local h
+  h="$(rand_hex 16)"
+  # RFC 4122 version 4 & variant 1 bits
+  local p1="${h:0:8}"
+  local p2="${h:8:4}"
+  local p3="4${h:13:3}"
+  local v_nibble
+  case "${h:16:1}" in
+    0|1|2|3) v_nibble="8" ;;
+    4|5|6|7) v_nibble="9" ;;
+    8|9|a|b) v_nibble="a" ;;
+    *)       v_nibble="b" ;;
+  esac
+  local p4="${v_nibble}${h:17:3}"
+  local p5="${h:20:12}"
+  printf '%s-%s-%s-%s-%s\n' "${p1}" "${p2}" "${p3}" "${p4}" "${p5}"
+}
+
+# 1. Persistent random machine-id (generated once per volume/instance)
+if [ ! -s "${IDENTITY_DIR}/machine-id" ]; then
+  rand_hex 16 > "${IDENTITY_DIR}/machine-id"
+  printf '\n' >> "${IDENTITY_DIR}/machine-id"
+fi
+
+cp -f "${IDENTITY_DIR}/machine-id" /etc/machine-id
+chmod 0444 /etc/machine-id
+if [ -d /var/lib/dbus ]; then
+  cp -f "${IDENTITY_DIR}/machine-id" /var/lib/dbus/machine-id
+  chmod 0444 /var/lib/dbus/machine-id
+fi
+
+# 2. Persistent randomized realistic consumer hardware profile
+if [ ! -s "${IDENTITY_DIR}/profile.env" ]; then
+  pick=$(( $(od -An -tu1 -N 1 /dev/urandom | tr -d ' ') % 8 ))
+  case "${pick}" in
+    0)
+      SYS_VENDOR="Dell Inc."
+      PRODUCT_NAME="Latitude 7440"
+      PRODUCT_FAMILY="Latitude"
+      BOARD_VENDOR="Dell Inc."
+      BOARD_NAME="0X8V3K"
+      BIOS_VENDOR="Dell Inc."
+      BIOS_VERSION="1.14.0"
+      BIOS_DATE="06/18/2025"
+      CHASSIS_TYPE="10"
+      CHASSIS_CLASS="laptop"
+      SERIAL_PREFIX="DL"
+      ;;
+    1)
+      SYS_VENDOR="Dell Inc."
+      PRODUCT_NAME="XPS 15 9530"
+      PRODUCT_FAMILY="XPS"
+      BOARD_VENDOR="Dell Inc."
+      BOARD_NAME="0PH9N6"
+      BIOS_VENDOR="Dell Inc."
+      BIOS_VERSION="1.16.1"
+      BIOS_DATE="08/04/2025"
+      CHASSIS_TYPE="10"
+      CHASSIS_CLASS="laptop"
+      SERIAL_PREFIX="XP"
+      ;;
+    2)
+      SYS_VENDOR="LENOVO"
+      PRODUCT_NAME="21HM002GUS"
+      PRODUCT_FAMILY="ThinkPad X1 Carbon Gen 11"
+      BOARD_VENDOR="LENOVO"
+      BOARD_NAME="21HM002GUS"
+      BIOS_VENDOR="LENOVO"
+      BIOS_VERSION="N3XET55W (1.30 )"
+      BIOS_DATE="07/11/2025"
+      CHASSIS_TYPE="10"
+      CHASSIS_CLASS="laptop"
+      SERIAL_PREFIX="PF"
+      ;;
+    3)
+      SYS_VENDOR="LENOVO"
+      PRODUCT_NAME="21HD003YUS"
+      PRODUCT_FAMILY="ThinkPad T14 Gen 4"
+      BOARD_VENDOR="LENOVO"
+      BOARD_NAME="21HD003YUS"
+      BIOS_VENDOR="LENOVO"
+      BIOS_VERSION="N3QET47W (1.47 )"
+      BIOS_DATE="09/02/2025"
+      CHASSIS_TYPE="10"
+      CHASSIS_CLASS="laptop"
+      SERIAL_PREFIX="PF"
+      ;;
+    4)
+      SYS_VENDOR="HP"
+      PRODUCT_NAME="HP EliteBook 840 14 inch G10 Notebook PC"
+      PRODUCT_FAMILY="103C_5336AN HP EliteBook"
+      BOARD_VENDOR="HP"
+      BOARD_NAME="8B41"
+      BIOS_VENDOR="HP"
+      BIOS_VERSION="V70 Ver. 01.07.01"
+      BIOS_DATE="05/22/2025"
+      CHASSIS_TYPE="10"
+      CHASSIS_CLASS="laptop"
+      SERIAL_PREFIX="5CG"
+      ;;
+    5)
+      SYS_VENDOR="ASUSTeK COMPUTER INC."
+      PRODUCT_NAME="ASUS Zenbook 14 OLED UX3405MA"
+      PRODUCT_FAMILY="Zenbook"
+      BOARD_VENDOR="ASUSTeK COMPUTER INC."
+      BOARD_NAME="UX3405MA"
+      BIOS_VENDOR="American Megatrends International, LLC."
+      BIOS_VERSION="UX3405MA.308"
+      BIOS_DATE="04/29/2025"
+      CHASSIS_TYPE="10"
+      CHASSIS_CLASS="laptop"
+      SERIAL_PREFIX="S2N"
+      ;;
+    6)
+      SYS_VENDOR="Acer"
+      PRODUCT_NAME="Swift SFG14-71"
+      PRODUCT_FAMILY="Swift Go 14"
+      BOARD_VENDOR="RPL"
+      BOARD_NAME="Mochi_RPL"
+      BIOS_VENDOR="Insyde Corp."
+      BIOS_VERSION="V1.21"
+      BIOS_DATE="03/14/2025"
+      CHASSIS_TYPE="10"
+      CHASSIS_CLASS="laptop"
+      SERIAL_PREFIX="NXK"
+      ;;
+    *)
+      SYS_VENDOR="Dell Inc."
+      PRODUCT_NAME="OptiPlex 7010"
+      PRODUCT_FAMILY="OptiPlex"
+      BOARD_VENDOR="Dell Inc."
+      BOARD_NAME="0T4Y9H"
+      BIOS_VENDOR="Dell Inc."
+      BIOS_VERSION="1.18.0"
+      BIOS_DATE="07/28/2025"
+      CHASSIS_TYPE="3"
+      CHASSIS_CLASS="desktop"
+      SERIAL_PREFIX="DP"
+      ;;
+  esac
+
+  PRODUCT_UUID="$(rand_uuid_v4)"
+  PRODUCT_SERIAL="${SERIAL_PREFIX}$(rand_alnum_upper 8)"
+  BOARD_SERIAL="/${PRODUCT_SERIAL}/CN$(rand_alnum_upper 10)/"
+  CHASSIS_SERIAL="${PRODUCT_SERIAL}"
+  PRODUCT_SKU="SKU-$(rand_alnum_upper 6)"
+
+  cat > "${IDENTITY_DIR}/profile.env" <<EOF
+SYS_VENDOR=$(printf '%q' "${SYS_VENDOR}")
+PRODUCT_NAME=$(printf '%q' "${PRODUCT_NAME}")
+PRODUCT_FAMILY=$(printf '%q' "${PRODUCT_FAMILY}")
+PRODUCT_SKU=$(printf '%q' "${PRODUCT_SKU}")
+PRODUCT_UUID=$(printf '%q' "${PRODUCT_UUID}")
+PRODUCT_SERIAL=$(printf '%q' "${PRODUCT_SERIAL}")
+BOARD_VENDOR=$(printf '%q' "${BOARD_VENDOR}")
+BOARD_NAME=$(printf '%q' "${BOARD_NAME}")
+BOARD_SERIAL=$(printf '%q' "${BOARD_SERIAL}")
+BIOS_VENDOR=$(printf '%q' "${BIOS_VENDOR}")
+BIOS_VERSION=$(printf '%q' "${BIOS_VERSION}")
+BIOS_DATE=$(printf '%q' "${BIOS_DATE}")
+CHASSIS_TYPE=$(printf '%q' "${CHASSIS_TYPE}")
+CHASSIS_CLASS=$(printf '%q' "${CHASSIS_CLASS}")
+CHASSIS_SERIAL=$(printf '%q' "${CHASSIS_SERIAL}")
+EOF
+  chmod 0644 "${IDENTITY_DIR}/profile.env"
+fi
+
+# shellcheck source=/dev/null
+source "${IDENTITY_DIR}/profile.env"
+
+# 3. Populate tmpfs-masked /sys/devices/virtual/dmi/id
+if [ -d "${DMI_DIR}" ] && [ -w "${DMI_DIR}" ]; then
+  write_dmi() {
+    local file="$1"
+    local val="$2"
+    printf '%s\n' "${val}" > "${DMI_DIR}/${file}"
+    chmod 0444 "${DMI_DIR}/${file}"
+  }
+
+  write_dmi "bios_date" "${BIOS_DATE}"
+  write_dmi "bios_release" "1.0"
+  write_dmi "bios_vendor" "${BIOS_VENDOR}"
+  write_dmi "bios_version" "${BIOS_VERSION}"
+  write_dmi "board_asset_tag" "Default string"
+  write_dmi "board_name" "${BOARD_NAME}"
+  write_dmi "board_serial" "${BOARD_SERIAL}"
+  write_dmi "board_vendor" "${BOARD_VENDOR}"
+  write_dmi "board_version" "A00"
+  write_dmi "chassis_asset_tag" "Default string"
+  write_dmi "chassis_serial" "${CHASSIS_SERIAL}"
+  write_dmi "chassis_type" "${CHASSIS_TYPE}"
+  write_dmi "chassis_vendor" "${SYS_VENDOR}"
+  write_dmi "chassis_version" "None"
+  write_dmi "product_family" "${PRODUCT_FAMILY}"
+  write_dmi "product_name" "${PRODUCT_NAME}"
+  write_dmi "product_serial" "${PRODUCT_SERIAL}"
+  write_dmi "product_sku" "${PRODUCT_SKU}"
+  write_dmi "product_uuid" "${PRODUCT_UUID}"
+  write_dmi "product_version" "1.0"
+  write_dmi "sys_vendor" "${SYS_VENDOR}"
+  write_dmi "modalias" "dmi:bvn${BIOS_VENDOR}:bvr${BIOS_VERSION}:bd${BIOS_DATE}:svn${SYS_VENDOR}:pn${PRODUCT_NAME}:rvn${BOARD_VENDOR}:rn${BOARD_NAME}:cvn${SYS_VENDOR}:ct${CHASSIS_TYPE}:"
+fi
+
+# 4. Write matching /etc/machine-info
+cat > /etc/machine-info <<EOF
+CHASSIS=${CHASSIS_CLASS}
+EOF
+chmod 0644 /etc/machine-info
+
+echo "[deskpod] Identity initialized: ${SYS_VENDOR} ${PRODUCT_NAME} (host=$(hostname))"

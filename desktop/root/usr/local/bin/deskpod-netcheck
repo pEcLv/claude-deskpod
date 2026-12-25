@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# DeskPod in-container network, proxy, DNS, and identity self-check.
+set -uo pipefail
+
+PASS=0
+WARN=0
+FAIL=0
+
+ok()   { printf '  [OK]   %s\n' "$1"; PASS=$((PASS + 1)); }
+warn() { printf '  [WARN] %s\n' "$1"; WARN=$((WARN + 1)); }
+fail() { printf '  [FAIL] %s\n' "$1"; FAIL=$((FAIL + 1)); }
+
+echo "========================================================"
+echo "  DeskPod Isolation & Network Self-Check"
+echo "========================================================"
+echo ""
+
+echo "1. Network & Proxy Exit"
+if ip link show tun0 >/dev/null 2>&1; then
+  ok "TUN interface tun0 is present (shared with net gateway)"
+else
+  fail "tun0 interface not found — traffic may not be routed through sing-box"
+fi
+
+IP_JSON="$(curl -fsS --max-time 10 https://ipinfo.io/json 2>/dev/null || true)"
+if [ -n "${IP_JSON}" ]; then
+  PUB_IP="$(printf '%s' "${IP_JSON}" | jq -r '.ip // "unknown"' 2>/dev/null || echo "unknown")"
+  PUB_CC="$(printf '%s' "${IP_JSON}" | jq -r '.country // "unknown"' 2>/dev/null || echo "unknown")"
+  PUB_CITY="$(printf '%s' "${IP_JSON}" | jq -r '.city // "unknown"' 2>/dev/null || echo "unknown")"
+  PUB_ORG="$(printf '%s' "${IP_JSON}" | jq -r '.org // "unknown"' 2>/dev/null || echo "unknown")"
+  PUB_TZ="$(printf '%s' "${IP_JSON}" | jq -r '.timezone // "unknown"' 2>/dev/null || echo "unknown")"
+  ok "Exit IP: ${PUB_IP} (${PUB_CC}, ${PUB_CITY} | ${PUB_ORG})"
+  if [ "${PUB_TZ}" != "unknown" ] && [ "${PUB_TZ}" != "${TZ:-}" ]; then
+    warn "Exit IP timezone (${PUB_TZ}) differs from container TZ (${TZ:-unset})"
+  else
+    ok "Container TZ (${TZ:-unset}) aligns with exit IP timezone (${PUB_TZ})"
+  fi
+else
+  PUB_IP="$(curl -fsS --max-time 10 https://api.ipify.org 2>/dev/null || true)"
+  if [ -n "${PUB_IP}" ]; then
+    ok "Exit IP: ${PUB_IP} (ipinfo.io unavailable, used api.ipify.org)"
+  else
+    fail "Cannot reach internet — check that your host proxy is running and accepting LAN/Docker connections"
+  fi
+fi
+
+echo ""
+echo "2. DNS & LAN Isolation"
+if grep -q "1.1.1.1" /etc/resolv.conf 2>/dev/null; then
+  ok "/etc/resolv.conf pinned to public resolver (captured by tun0 -> remote DoH)"
+else
+  warn "/etc/resolv.conf does not match expected pinned config"
+fi
+
+if dig +short +time=4 claude.ai @1.1.1.1 2>/dev/null | grep -qE '^[0-9]+\.'; then
+  ok "DNS query for claude.ai succeeded via TUN DoH"
+else
+  fail "DNS query failed"
+fi
+
+if curl -fsS --max-time 2 http://192.168.1.1 >/dev/null 2>&1 || curl -fsS --max-time 2 http://10.0.0.1 >/dev/null 2>&1; then
+  warn "Private LAN gateway appeared reachable — review sing-box route rules"
+else
+  ok "Private LAN gateways (192.168.1.1 / 10.0.0.1) are unreachable"
+fi
+
+echo ""
+echo "3. Environment & Hardware Identity"
+ok "Hostname:   $(hostname)"
+ok "Locale:     LANG=${LANG:-unset}  LC_ALL=${LC_ALL:-unset}"
+ok "Timezone:   $(date '+%Y-%m-%d %H:%M:%S %Z (%z)')"
+
+if [ -r /etc/machine-id ]; then
+  ok "machine-id: $(cat /etc/machine-id)"
+else
+  warn "/etc/machine-id missing"
+fi
+
+if [ -r /sys/devices/virtual/dmi/id/sys_vendor ] && [ -r /sys/devices/virtual/dmi/id/product_name ]; then
+  ok "DMI Model:  $(cat /sys/devices/virtual/dmi/id/sys_vendor) / $(cat /sys/devices/virtual/dmi/id/product_name)"
+  ok "DMI UUID:   $(cat /sys/devices/virtual/dmi/id/product_uuid 2>/dev/null || echo 'n/a')"
+else
+  warn "Spoofed DMI identity files not found in /sys/devices/virtual/dmi/id"
+fi
+
+if env | grep '^DP_' >/dev/null 2>&1; then
+  warn "DP_* environment variables visible in current shell (expected stripped inside XFCE desktop session)"
+else
+  ok "No DP_* orchestration variables exposed in environment"
+fi
+
+if pgrep -x ibus-daemon >/dev/null 2>&1 || pgrep -x fcitx >/dev/null 2>&1 || pgrep -x fcitx5 >/dev/null 2>&1; then
+  warn "Local IME daemon detected"
+else
+  ok "No local IME daemon running"
+fi
+
+echo ""
+echo "4. Container Privilege Boundary"
+CAP_EFF="$(awk '/^CapEff:/ {print $2}' /proc/self/status 2>/dev/null || echo 'unknown')"
+# Check CAP_SYS_ADMIN (bit 21 = 0x200000) and CAP_NET_ADMIN (bit 12 = 0x1000)
+if [ "${CAP_EFF}" != "unknown" ]; then
+  CAP_DEC=$((16#${CAP_EFF}))
+  if (( (CAP_DEC & 0x200000) != 0 )) || (( (CAP_DEC & 0x1000) != 0 )); then
+    fail "Unexpected elevated capabilities detected (CapEff=0x${CAP_EFF})"
+  else
+    ok "No CAP_SYS_ADMIN or CAP_NET_ADMIN in desktop container (CapEff=0x${CAP_EFF})"
+  fi
+fi
+
+echo ""
+echo "Summary: ${PASS} passed, ${WARN} warnings, ${FAIL} failed"
+[ "${FAIL}" -eq 0 ]

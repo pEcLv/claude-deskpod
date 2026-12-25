@@ -1,0 +1,989 @@
+#!/usr/bin/env bash
+# DeskPod CLI — cross-platform manager for macOS, Linux, and Git Bash / WSL.
+# License: MIT
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+COMPOSE_FILE="${ROOT_DIR}/compose.yaml"
+INSTANCES_DIR="${ROOT_DIR}/instances"
+
+# Colors (disabled when stdout is not a TTY)
+if [ -t 1 ]; then
+  C_BOLD=$'\033[1m'
+  C_GREEN=$'\033[0;32m'
+  C_YELLOW=$'\033[0;33m'
+  C_RED=$'\033[0;31m'
+  C_CYAN=$'\033[0;36m'
+  C_RESET=$'\033[0m'
+else
+  C_BOLD="" C_GREEN="" C_YELLOW="" C_RED="" C_CYAN="" C_RESET=""
+fi
+
+info()  { printf '%s[deskpod]%s %s\n' "${C_CYAN}" "${C_RESET}" "$*"; }
+ok()    { printf '%s[ok]%s      %s\n' "${C_GREEN}" "${C_RESET}" "$*"; }
+warn()  { printf '%s[warn]%s    %s\n' "${C_YELLOW}" "${C_RESET}" "$*"; }
+err()   { printf '%s[error]%s   %s\n' "${C_RED}" "${C_RESET}" "$*" >&2; }
+die()   { err "$*"; exit 1; }
+
+require_docker() {
+  command -v docker >/dev/null 2>&1 || die "Docker CLI not found. Install Docker Desktop or Docker Engine first."
+  docker info >/dev/null 2>&1 || die "Docker daemon is not running. Start Docker Desktop and try again."
+  docker compose version >/dev/null 2>&1 || die "'docker compose' plugin not available."
+}
+
+json_escape() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/}"
+  s="${s//$'\t'/\\t}"
+  printf '%s' "${s}"
+}
+
+rand_hostname() {
+  local prefixes=("ws" "pc" "nb" "dev" "box" "work")
+  local idx hex
+  idx=$(( $(od -An -tu1 -N 1 /dev/urandom | tr -d ' ') % ${#prefixes[@]} ))
+  hex="$(od -An -tx1 -N 4 /dev/urandom | tr -d ' \n')"
+  printf '%s-%s\n' "${prefixes[$idx]}" "${hex}"
+}
+
+is_ip_or_local() {
+  local host="$1"
+  if [ "${host}" = "host.docker.internal" ] || [ "${host}" = "localhost" ]; then
+    return 0
+  fi
+  if [[ "${host}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || [[ "${host}" == *:* ]]; then
+    return 0
+  fi
+  return 1
+}
+
+detect_local_proxy_port() {
+  local ports=(7897 7890 10808 10809 2080 1080)
+  local p
+  for p in "${ports[@]}"; do
+    if command -v nc >/dev/null 2>&1; then
+      if nc -z -w 1 127.0.0.1 "${p}" >/dev/null 2>&1; then
+        printf '%s\n' "${p}"
+        return 0
+      fi
+    elif (echo >/dev/tcp/127.0.0.1/"${p}") >/dev/null 2>&1; then
+      printf '%s\n' "${p}"
+      return 0
+    fi
+  done
+  printf '7897\n'
+}
+
+# Read a KEY=VALUE from an env file without executing arbitrary shell
+env_get() {
+  local file="$1"
+  local key="$2"
+  [ -r "${file}" ] || return 0
+  awk -F= -v k="${key}" '
+    $0 ~ "^[[:space:]]*" k "=" {
+      sub("^[[:space:]]*" k "=", "", $0)
+      gsub(/^[[:space:]]+|[[:space:]]+$/, "", $0)
+      gsub(/^["'\'']|["'\'']$/, "", $0)
+      val=$0
+    }
+    END { print val }
+  ' "${file}"
+}
+
+env_set() {
+  local file="$1"
+  local key="$2"
+  local val="$3"
+  local tmp
+  tmp="$(mktemp "${TMPDIR:-/tmp}/deskpod.XXXXXX")"
+  if [ -f "${file}" ] && grep -qE "^[[:space:]]*#?[[:space:]]*${key}=" "${file}"; then
+    awk -v k="${key}" -v v="${val}" '
+      BEGIN { done=0 }
+      !done && $0 ~ "^[[:space:]]*#?[[:space:]]*" k "=" {
+        print k "=" v
+        done=1
+        next
+      }
+      { print }
+    ' "${file}" > "${tmp}"
+  else
+    [ -f "${file}" ] && cat "${file}" > "${tmp}"
+    printf '%s=%s\n' "${key}" "${val}" >> "${tmp}"
+  fi
+  mv "${tmp}" "${file}"
+}
+
+instance_meta() {
+  local name="${1:-default}"
+  if [ "${name}" = "default" ]; then
+    INST_NAME="default"
+    INST_PROJECT="deskpod"
+    INST_ENV="${ROOT_DIR}/.env"
+    INST_SINGBOX_REL="./proxy/sing-box.json"
+    INST_SINGBOX="${ROOT_DIR}/proxy/sing-box.json"
+  else
+    INST_NAME="${name}"
+    INST_PROJECT="deskpod-${name}"
+    INST_ENV="${INSTANCES_DIR}/${name}/.env"
+    INST_SINGBOX_REL="./instances/${name}/sing-box.json"
+    INST_SINGBOX="${INSTANCES_DIR}/${name}/sing-box.json"
+  fi
+}
+
+require_instance_configured() {
+  local name="${1:-default}"
+  instance_meta "${name}"
+  if [ ! -f "${INST_ENV}" ]; then
+    if [ "${name}" = "default" ]; then
+      die "Default instance is not configured yet. Run: bin/deskpod setup"
+    else
+      die "Instance '${name}' does not exist. Run: bin/deskpod new ${name}"
+    fi
+  fi
+  if [ ! -f "${INST_SINGBOX}" ]; then
+    die "Missing sing-box config at ${INST_SINGBOX}. Run: bin/deskpod proxy ${name}"
+  fi
+}
+
+generate_singbox_config() {
+  local out_file="$1"
+  local p_type="$2"
+  local p_server="$3"
+  local p_port="$4"
+  local p_user="${5:-}"
+  local p_pass="${6:-}"
+  local hostrun_enable="${7:-false}"
+  local hostrun_port="${8:-22}"
+
+  mkdir -p "$(dirname "${out_file}")"
+
+  local esc_server esc_user esc_pass
+  esc_server="$(json_escape "${p_server}")"
+  esc_user="$(json_escape "${p_user}")"
+  esc_pass="$(json_escape "${p_pass}")"
+
+  local bootstrap_dns=""
+  local default_resolver="dns-hosts"
+  if ! is_ip_or_local "${p_server}"; then
+    bootstrap_dns=',
+      {
+        "tag": "dns-bootstrap",
+        "type": "udp",
+        "server": "1.1.1.1",
+        "server_port": 53
+      }'
+    default_resolver="dns-bootstrap"
+  fi
+
+  local auth_fields=""
+  if [ -n "${p_user}" ]; then
+    auth_fields=",
+      \"username\": \"${esc_user}\",
+      \"password\": \"${esc_pass}\""
+  fi
+
+  local proxy_outbound=""
+  if [ "${p_type}" = "http" ]; then
+    proxy_outbound="    {
+      \"type\": \"http\",
+      \"tag\": \"proxy\",
+      \"server\": \"${esc_server}\",
+      \"server_port\": ${p_port}${auth_fields}
+    }"
+  else
+    proxy_outbound="    {
+      \"type\": \"socks\",
+      \"tag\": \"proxy\",
+      \"server\": \"${esc_server}\",
+      \"server_port\": ${p_port},
+      \"version\": \"5\"${auth_fields}
+    }"
+  fi
+
+  local hostrun_outbound=""
+  local hostrun_rule=""
+  if [ "${hostrun_enable}" = "true" ]; then
+    hostrun_outbound=",
+    {
+      \"type\": \"direct\",
+      \"tag\": \"direct-hostrun\"
+    }"
+    hostrun_rule="      {
+        \"domain\": [
+          \"host.docker.internal\"
+        ],
+        \"port\": [
+          ${hostrun_port}
+        ],
+        \"network\": \"tcp\",
+        \"outbound\": \"direct-hostrun\"
+      },
+"
+  fi
+
+  local udp_rule=""
+  if [ "${p_type}" = "http" ]; then
+    udp_rule='      {
+        "network": "udp",
+        "action": "reject"
+      },
+'
+  else
+    udp_rule='      {
+        "protocol": "quic",
+        "action": "reject"
+      },
+'
+  fi
+
+  cat > "${out_file}" <<EOF
+{
+  "log": {
+    "level": "warn",
+    "timestamp": true
+  },
+  "dns": {
+    "servers": [
+      {
+        "tag": "dns-hosts",
+        "type": "hosts",
+        "path": [
+          "/etc/hosts"
+        ]
+      },
+      {
+        "tag": "dns-remote",
+        "type": "https",
+        "server": "1.1.1.1",
+        "server_port": 443,
+        "path": "/dns-query",
+        "detour": "proxy",
+        "tls": {
+          "enabled": true,
+          "server_name": "cloudflare-dns.com"
+        }
+      }${bootstrap_dns}
+    ],
+    "rules": [
+      {
+        "domain": [
+          "host.docker.internal"
+        ],
+        "server": "dns-hosts"
+      }
+    ],
+    "final": "dns-remote",
+    "strategy": "ipv4_only",
+    "independent_cache": true
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "interface_name": "tun0",
+      "address": [
+        "198.18.0.1/30",
+        "fdfe:dcba:9876::1/126"
+      ],
+      "mtu": 1500,
+      "auto_route": true,
+      "strict_route": true,
+      "stack": "gvisor",
+      "route_exclude_address": [
+        "127.0.0.0/8",
+        "172.16.0.0/12",
+        "::1/128"
+      ]
+    }
+  ],
+  "outbounds": [
+${proxy_outbound}${hostrun_outbound}
+  ],
+  "route": {
+    "auto_detect_interface": true,
+    "default_domain_resolver": "${default_resolver}",
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "protocol": "dns",
+        "action": "hijack-dns"
+      },
+${hostrun_rule}${udp_rule}      {
+        "ip_is_private": true,
+        "action": "reject"
+      }
+    ],
+    "final": "proxy"
+  }
+}
+EOF
+}
+
+compose_run() {
+  local name="$1"
+  shift
+  instance_meta "${name}"
+  docker compose -f "${COMPOSE_FILE}" -p "${INST_PROJECT}" --env-file "${INST_ENV}" "$@"
+}
+
+ensure_data_volume() {
+  local env_file="$1"
+  local data_dir data_vol
+  data_dir="$(env_get "${env_file}" DP_DATA_DIR)"
+  if [ -n "${data_dir}" ]; then
+    mkdir -p "${data_dir}"
+    return 0
+  fi
+  data_vol="$(env_get "${env_file}" DP_DATA_VOLUME)"
+  [ -z "${data_vol}" ] && data_vol="deskpod_config"
+  if ! docker volume inspect "${data_vol}" >/dev/null 2>&1; then
+    info "Creating external data volume '${data_vol}'..."
+    docker volume create "${data_vol}" >/dev/null
+  fi
+}
+
+next_free_port() {
+  local used=" "
+  local p env_f
+  if [ -f "${ROOT_DIR}/.env" ]; then
+    p="$(env_get "${ROOT_DIR}/.env" DP_PORT)"
+    [ -n "${p}" ] && used="${used}${p} "
+  fi
+  if [ -d "${INSTANCES_DIR}" ]; then
+    for env_f in "${INSTANCES_DIR}"/*/.env; do
+      [ -f "${env_f}" ] || continue
+      p="$(env_get "${env_f}" DP_PORT)"
+      [ -n "${p}" ] && used="${used}${p} "
+    done
+  fi
+  local candidate=3001
+  while [[ "${used}" == *" ${candidate} "* ]]; do
+    candidate=$((candidate + 1))
+  done
+  printf '%s\n' "${candidate}"
+}
+
+prompt_proxy() {
+  local default_port
+  default_port="$(detect_local_proxy_port)"
+
+  echo ""
+  echo "${C_BOLD}--- Upstream Proxy Configuration ---${C_RESET}"
+  echo "  [1] Local proxy app (Clash Verge / Mihomo / sing-box / v2rayN) - Recommended, no VPS needed"
+  echo "  [2] Custom / Remote proxy or VPS IP (SOCKS5 / HTTP)"
+  echo ""
+  read -r -p "Select proxy mode (1 or 2) [1]: " mode_choice
+  mode_choice="${mode_choice:-1}"
+
+  if [ "${mode_choice}" = "2" ]; then
+    read -r -p "Proxy protocol (socks / http) [socks]: " P_TYPE
+    P_TYPE="${P_TYPE:-socks}"
+    P_TYPE="$(printf '%s' "${P_TYPE}" | tr '[:upper:]' '[:lower:]')"
+    case "${P_TYPE}" in
+      socks|socks5) P_TYPE="socks" ;;
+      http|https)   P_TYPE="http" ;;
+      *) die "Unsupported proxy protocol '${P_TYPE}'. Use 'socks' or 'http'." ;;
+    esac
+
+    read -r -p "Remote proxy / VPS IP or domain: " P_SERVER
+    [ -n "${P_SERVER}" ] || die "Remote proxy server address is required."
+
+    read -r -p "Proxy port [1080]: " P_PORT
+    P_PORT="${P_PORT:-1080}"
+    [[ "${P_PORT}" =~ ^[0-9]+$ ]] || die "Invalid port: ${P_PORT}"
+
+    read -r -p "Proxy username (leave blank if none): " P_USER
+    P_PASS=""
+    if [ -n "${P_USER}" ]; then
+      read -r -s -p "Proxy password: " P_PASS
+      echo ""
+    fi
+  else
+    echo "  Tip: Enable 'Allow LAN' in your local proxy app (no VPS required)."
+    P_SERVER="host.docker.internal"
+
+    read -r -p "Local proxy protocol (socks / http) [socks]: " P_TYPE
+    P_TYPE="${P_TYPE:-socks}"
+    P_TYPE="$(printf '%s' "${P_TYPE}" | tr '[:upper:]' '[:lower:]')"
+    case "${P_TYPE}" in
+      socks|socks5) P_TYPE="socks" ;;
+      http|https)   P_TYPE="http" ;;
+      *) die "Unsupported proxy protocol '${P_TYPE}'. Use 'socks' or 'http'." ;;
+    esac
+
+    read -r -p "Local proxy port (auto-detected: ${default_port}) [${default_port}]: " P_PORT
+    P_PORT="${P_PORT:-${default_port}}"
+    [[ "${P_PORT}" =~ ^[0-9]+$ ]] || die "Invalid port: ${P_PORT}"
+
+    P_USER=""
+    P_PASS=""
+  fi
+}
+
+cmd_setup() {
+  require_docker
+
+  local auto_mode="false"
+  local opt_ptype="" opt_phost="" opt_pport="" opt_puser="" opt_ppass=""
+  local opt_tz="America/Los_Angeles" opt_port="3000" opt_scale="1" opt_mem="6g"
+  local opt_minimal="false" opt_nobuild="false" opt_nostart="false"
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -y|--yes|--auto) auto_mode="true"; shift ;;
+      --proxy-type)    opt_ptype="${2:-}"; shift 2 ;;
+      --proxy-host)    opt_phost="${2:-}"; shift 2 ;;
+      --proxy-port)    opt_pport="${2:-}"; shift 2 ;;
+      --proxy-user)    opt_puser="${2:-}"; shift 2 ;;
+      --proxy-pass)    opt_ppass="${2:-}"; shift 2 ;;
+      --tz)            opt_tz="${2:-}"; shift 2 ;;
+      --port)          opt_port="${2:-}"; shift 2 ;;
+      --scale)         opt_scale="${2:-}"; shift 2 ;;
+      --mem)           opt_mem="${2:-}"; shift 2 ;;
+      --minimal)       opt_minimal="true"; shift ;;
+      --no-build)      opt_nobuild="true"; shift ;;
+      --no-start)      opt_nostart="true"; shift ;;
+      *) die "Unknown setup option: $1" ;;
+    esac
+  done
+
+  echo "${C_BOLD}============================================${C_RESET}"
+  echo "${C_BOLD}  DeskPod — Isolated Desktop Setup Wizard${C_RESET}"
+  echo "${C_BOLD}============================================${C_RESET}"
+
+  instance_meta "default"
+  local existing_host=""
+  if [ -f "${INST_ENV}" ]; then
+    existing_host="$(env_get "${INST_ENV}" DP_HOSTNAME)"
+    warn "Existing .env found. Re-running setup will update .env and proxy/sing-box.json (data volume is preserved)."
+  fi
+
+  local DP_TZ_VAL DP_PORT_VAL DP_SCALE_VAL DP_MEM_VAL
+  local inst_cc="true" inst_cd="true" inst_ext="true"
+  local dir_code="" dir_skills=""
+
+  if [ "${auto_mode}" = "true" ]; then
+    P_TYPE="${opt_ptype:-socks}"
+    P_SERVER="${opt_phost:-host.docker.internal}"
+    P_PORT="${opt_pport:-$(detect_local_proxy_port)}"
+    P_USER="${opt_puser}"
+    P_PASS="${opt_ppass}"
+    DP_TZ_VAL="${opt_tz}"
+    DP_PORT_VAL="${opt_port}"
+    DP_SCALE_VAL="${opt_scale}"
+    DP_MEM_VAL="${opt_mem}"
+    if [ "${opt_minimal}" = "true" ]; then
+      inst_cc="false"
+      inst_cd="false"
+      inst_ext="false"
+    fi
+    info "Auto mode: proxy=${P_TYPE}://${P_SERVER}:${P_PORT}, port=${DP_PORT_VAL}, tz=${DP_TZ_VAL}"
+  else
+    prompt_proxy
+
+    echo ""
+    echo "${C_BOLD}--- Desktop Environment ---${C_RESET}"
+    read -r -p "Timezone [America/Los_Angeles]: " DP_TZ_VAL
+    DP_TZ_VAL="${DP_TZ_VAL:-America/Los_Angeles}"
+
+    read -r -p "Local browser port [3000]: " DP_PORT_VAL
+    DP_PORT_VAL="${DP_PORT_VAL:-3000}"
+
+    read -r -p "Display scale (1=normal, 2=HiDPI/Retina) [1]: " DP_SCALE_VAL
+    DP_SCALE_VAL="${DP_SCALE_VAL:-1}"
+
+    read -r -p "Desktop memory limit [6g]: " DP_MEM_VAL
+    DP_MEM_VAL="${DP_MEM_VAL:-6g}"
+
+    read -r -p "Install Claude Code CLI in image? (y/n) [y]: " ans_cc
+    [[ "${ans_cc:-y}" =~ ^[Nn]$ ]] && inst_cc="false"
+
+    read -r -p "Install Claude Desktop in image? (y/n) [y]: " ans_cd
+    [[ "${ans_cd:-y}" =~ ^[Nn]$ ]] && inst_cd="false"
+
+    read -r -p "Auto-install Claude in Chrome extension? (y/n) [y]: " ans_ext
+    [[ "${ans_ext:-y}" =~ ^[Nn]$ ]] && inst_ext="false"
+
+    echo ""
+    echo "${C_BOLD}--- Optional Shared Host Directories (press Enter to skip) ---${C_RESET}"
+    read -r -p "Host code directory (-> /workspace/code): " dir_code
+    read -r -p "Host skills directory (-> /skills): " dir_skills
+  fi
+
+  local hostname_val="${existing_host:-$(rand_hostname)}"
+  local build_proxy=""
+  if [ -n "${P_USER}" ]; then
+    build_proxy="http://${P_USER}:${P_PASS}@${P_SERVER}:${P_PORT}"
+  else
+    build_proxy="http://${P_SERVER}:${P_PORT}"
+  fi
+
+  cat > "${INST_ENV}" <<EOF
+# Generated by bin/deskpod setup
+DP_TZ=${DP_TZ_VAL}
+DP_LANG=en_US.UTF-8
+DP_BUILD_PROXY=${build_proxy}
+DP_INSTALL_CLAUDE_CODE=${inst_cc}
+DP_INSTALL_CLAUDE_DESKTOP=${inst_cd}
+DP_INSTALL_CHROME_EXT=${inst_ext}
+DP_HOSTNAME=${hostname_val}
+DP_DATA_VOLUME=deskpod_config
+DP_INSTANCE=default
+DP_PORT=${DP_PORT_VAL}
+DP_UI_TITLE=DeskPod
+DP_SCALE=${DP_SCALE_VAL}
+DP_MAC_CMD_AS_CTRL=true
+DP_MEM_LIMIT=${DP_MEM_VAL}
+DP_SINGBOX_CONFIG=./proxy/sing-box.json
+DP_IMAGE=deskpod-desktop:latest
+DP_PROXY_TYPE=${P_TYPE}
+DP_PROXY_SERVER=${P_SERVER}
+DP_PROXY_PORT=${P_PORT}
+DP_PROXY_USER=${P_USER}
+DP_PROXY_PASS=${P_PASS}
+DP_HOSTRUN_ENABLED=false
+DP_HOSTRUN_SSH_PORT=22
+EOF
+
+  if [ -n "${dir_code}" ]; then
+    printf 'DP_CODE_DIR=%s\nDP_HOST_CODE_DIR=%s\n' "${dir_code}" "${dir_code}" >> "${INST_ENV}"
+  fi
+  if [ -n "${dir_skills}" ]; then
+    printf 'DP_SKILLS_DIR=%s\nDP_HOST_SKILLS_DIR=%s\n' "${dir_skills}" "${dir_skills}" >> "${INST_ENV}"
+  fi
+
+  generate_singbox_config "${INST_SINGBOX}" "${P_TYPE}" "${P_SERVER}" "${P_PORT}" "${P_USER}" "${P_PASS}" "false" "22"
+  ensure_data_volume "${INST_ENV}"
+
+  ok "Generated .env (hostname=${hostname_val}, port=${DP_PORT_VAL})"
+  ok "Generated proxy/sing-box.json (${P_TYPE}://${P_SERVER}:${P_PORT})"
+
+  if [ "${auto_mode}" = "true" ]; then
+    if [ "${opt_nobuild}" != "true" ]; then
+      info "Building deskpod-desktop:latest (first build takes a few minutes)..."
+      compose_run "default" build desktop
+      ok "Desktop image built."
+    fi
+    if [ "${opt_nostart}" != "true" ]; then
+      cmd_up "default"
+    fi
+    return 0
+  fi
+
+  echo ""
+  read -r -p "Build the desktop image now? (y/n) [y]: " ans_build
+  if [[ ! "${ans_build:-y}" =~ ^[Nn]$ ]]; then
+    info "Building deskpod-desktop:latest (first build takes a few minutes)..."
+    compose_run "default" build desktop
+    ok "Desktop image built."
+
+    echo ""
+    read -r -p "Start DeskPod now? (y/n) [y]: " ans_start
+    if [[ ! "${ans_start:-y}" =~ ^[Nn]$ ]]; then
+      cmd_up "default"
+    fi
+  fi
+}
+
+cmd_up() {
+  require_docker
+  local name="${1:-default}"
+  require_instance_configured "${name}"
+  ensure_data_volume "${INST_ENV}"
+  info "Starting instance '${INST_NAME}'..."
+  compose_run "${INST_NAME}" up -d
+  local port
+  port="$(env_get "${INST_ENV}" DP_PORT)"
+  port="${port:-3000}"
+  ok "Instance '${INST_NAME}' is up at http://127.0.0.1:${port}"
+}
+
+cmd_down() {
+  require_docker
+  local name="${1:-default}"
+  if [ "${name}" = "--all" ]; then
+    if [ -f "${ROOT_DIR}/.env" ]; then
+      compose_run "default" down || true
+    fi
+    if [ -d "${INSTANCES_DIR}" ]; then
+      local d inst
+      for d in "${INSTANCES_DIR}"/*; do
+        [ -f "${d}/.env" ] || continue
+        inst="$(basename "${d}")"
+        compose_run "${inst}" down || true
+      done
+    fi
+    ok "All instances stopped (data volumes preserved)."
+    return 0
+  fi
+  require_instance_configured "${name}"
+  info "Stopping instance '${INST_NAME}'..."
+  compose_run "${INST_NAME}" down
+  ok "Instance '${INST_NAME}' stopped (data volume preserved)."
+}
+
+cmd_restart() {
+  require_docker
+  local name="${1:-default}"
+  require_instance_configured "${name}"
+  compose_run "${INST_NAME}" restart
+  ok "Instance '${INST_NAME}' restarted."
+}
+
+cmd_open() {
+  local name="${1:-default}"
+  require_instance_configured "${name}"
+  local port url
+  port="$(env_get "${INST_ENV}" DP_PORT)"
+  url="http://127.0.0.1:${port:-3000}"
+  info "Opening ${url}..."
+  if command -v open >/dev/null 2>&1; then
+    open "${url}"
+  elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "${url}" >/dev/null 2>&1 &
+  elif command -v cmd.exe >/dev/null 2>&1; then
+    cmd.exe /c start "" "${url}" >/dev/null 2>&1
+  else
+    echo "Open in your browser: ${url}"
+  fi
+}
+
+print_instance_row() {
+  local name="$1"
+  instance_meta "${name}"
+  [ -f "${INST_ENV}" ] || return 0
+  local port host vol proxy_srv proxy_port state
+  port="$(env_get "${INST_ENV}" DP_PORT)"
+  host="$(env_get "${INST_ENV}" DP_HOSTNAME)"
+  vol="$(env_get "${INST_ENV}" DP_DATA_VOLUME)"
+  proxy_srv="$(env_get "${INST_ENV}" DP_PROXY_SERVER)"
+  proxy_port="$(env_get "${INST_ENV}" DP_PROXY_PORT)"
+
+  state="stopped"
+  local ps_state
+  ps_state="$(docker ps --filter "label=com.docker.compose.project=${INST_PROJECT}" --filter "label=com.docker.compose.service=desktop" --format '{{.State}}' 2>/dev/null || true)"
+  if [[ "${ps_state}" == *running* ]]; then
+    state="running"
+  fi
+  printf '%-14s %-9s %-23s %-14s %-24s %s\n' \
+    "${name}" "${state}" "http://127.0.0.1:${port:-3000}" "${host:--}" "${proxy_srv:--}:${proxy_port:--}" "${vol:--}"
+}
+
+cmd_status() {
+  require_docker
+  printf '%s%-14s %-9s %-23s %-14s %-24s %s%s\n' \
+    "${C_BOLD}" "INSTANCE" "STATE" "URL" "HOSTNAME" "PROXY" "DATA VOLUME" "${C_RESET}"
+  local found=0
+  if [ -f "${ROOT_DIR}/.env" ]; then
+    print_instance_row "default"
+    found=1
+  fi
+  if [ -d "${INSTANCES_DIR}" ]; then
+    local d
+    for d in "${INSTANCES_DIR}"/*; do
+      [ -f "${d}/.env" ] || continue
+      print_instance_row "$(basename "${d}")"
+      found=1
+    done
+  fi
+  if [ "${found}" -eq 0 ]; then
+    echo "No instances configured yet. Run: bin/deskpod setup"
+  fi
+}
+
+cmd_logs() {
+  require_docker
+  local name="${1:-default}"
+  local svc="${2:-}"
+  require_instance_configured "${name}"
+  if [ -n "${svc}" ]; then
+    compose_run "${INST_NAME}" logs -f --tail=100 "${svc}"
+  else
+    compose_run "${INST_NAME}" logs -f --tail=100
+  fi
+}
+
+cmd_doctor() {
+  require_docker
+  local name="${1:-default}"
+  require_instance_configured "${name}"
+  info "Running isolation & network self-check on '${INST_NAME}'..."
+  compose_run "${INST_NAME}" exec -u abc desktop /usr/local/bin/deskpod-netcheck
+}
+
+cmd_build() {
+  require_docker
+  instance_meta "default"
+  if [ ! -f "${INST_ENV}" ]; then
+    die "Run 'bin/deskpod setup' first so .env exists."
+  fi
+  info "Building deskpod-desktop image..."
+  if [ $# -gt 0 ]; then
+    compose_run "default" build "$@" desktop
+  else
+    compose_run "default" build desktop
+  fi
+  ok "Build complete."
+}
+
+cmd_update_claude() {
+  require_docker
+  local name="${1:-default}"
+  require_instance_configured "${name}"
+  info "Updating Claude tools inside '${INST_NAME}'..."
+  compose_run "${INST_NAME}" exec -u abc desktop /usr/local/bin/deskpod-update-claude
+}
+
+cmd_proxy() {
+  require_docker
+  local name="${1:-default}"
+  require_instance_configured "${name}"
+  prompt_proxy
+
+  local hr_enabled hr_port
+  hr_enabled="$(env_get "${INST_ENV}" DP_HOSTRUN_ENABLED)"
+  hr_port="$(env_get "${INST_ENV}" DP_HOSTRUN_SSH_PORT)"
+  [ -z "${hr_enabled}" ] && hr_enabled="false"
+  [ -z "${hr_port}" ] && hr_port="22"
+
+  env_set "${INST_ENV}" DP_PROXY_TYPE "${P_TYPE}"
+  env_set "${INST_ENV}" DP_PROXY_SERVER "${P_SERVER}"
+  env_set "${INST_ENV}" DP_PROXY_PORT "${P_PORT}"
+  env_set "${INST_ENV}" DP_PROXY_USER "${P_USER}"
+  env_set "${INST_ENV}" DP_PROXY_PASS "${P_PASS}"
+
+  generate_singbox_config "${INST_SINGBOX}" "${P_TYPE}" "${P_SERVER}" "${P_PORT}" "${P_USER}" "${P_PASS}" "${hr_enabled}" "${hr_port}"
+  ok "Updated ${INST_SINGBOX}"
+
+  if [ -n "$(docker ps --filter "label=com.docker.compose.project=${INST_PROJECT}" -q 2>/dev/null || true)" ]; then
+    info "Restarting 'net' gateway for '${INST_NAME}'..."
+    compose_run "${INST_NAME}" restart net
+    ok "Gateway restarted."
+  fi
+}
+
+cmd_new() {
+  require_docker
+  local name="${1:-}"
+  [ -n "${name}" ] || die "Usage: bin/deskpod new <instance-name>"
+  [[ "${name}" =~ ^[a-z0-9][a-z0-9_-]{0,31}$ ]] || die "Invalid instance name '${name}'. Use lowercase letters, digits, '-' or '_'."
+  [ "${name}" != "default" ] || die "'default' is reserved."
+
+  instance_meta "${name}"
+  [ ! -f "${INST_ENV}" ] || die "Instance '${name}' already exists at ${INST_ENV}."
+
+  local suggested_port hostname_val vol_name
+  suggested_port="$(next_free_port)"
+  hostname_val="$(rand_hostname)"
+  vol_name="deskpod_${name//-/_}_config"
+
+  echo "${C_BOLD}============================================${C_RESET}"
+  echo "${C_BOLD}  Create New Isolated Instance: ${name}${C_RESET}"
+  echo "${C_BOLD}============================================${C_RESET}"
+
+  prompt_proxy
+
+  echo ""
+  read -r -p "Local browser port [${suggested_port}]: " port_val
+  port_val="${port_val:-${suggested_port}}"
+
+  read -r -p "Timezone [America/Los_Angeles]: " tz_val
+  tz_val="${tz_val:-America/Los_Angeles}"
+
+  read -r -p "Display scale (1 or 2) [1]: " scale_val
+  scale_val="${scale_val:-1}"
+
+  read -r -p "Desktop memory limit [6g]: " mem_val
+  mem_val="${mem_val:-6g}"
+
+  mkdir -p "${INSTANCES_DIR}/${name}"
+  cat > "${INST_ENV}" <<EOF
+# DeskPod instance: ${name}
+DP_TZ=${tz_val}
+DP_LANG=en_US.UTF-8
+DP_HOSTNAME=${hostname_val}
+DP_DATA_VOLUME=${vol_name}
+DP_INSTANCE=${name}
+DP_PORT=${port_val}
+DP_UI_TITLE=DeskPod (${name})
+DP_SCALE=${scale_val}
+DP_MAC_CMD_AS_CTRL=true
+DP_MEM_LIMIT=${mem_val}
+DP_SINGBOX_CONFIG=${INST_SINGBOX_REL}
+DP_IMAGE=deskpod-desktop:latest
+DP_PROXY_TYPE=${P_TYPE}
+DP_PROXY_SERVER=${P_SERVER}
+DP_PROXY_PORT=${P_PORT}
+DP_PROXY_USER=${P_USER}
+DP_PROXY_PASS=${P_PASS}
+DP_HOSTRUN_ENABLED=false
+DP_HOSTRUN_SSH_PORT=22
+EOF
+
+  generate_singbox_config "${INST_SINGBOX}" "${P_TYPE}" "${P_SERVER}" "${P_PORT}" "${P_USER}" "${P_PASS}" "false" "22"
+  ensure_data_volume "${INST_ENV}"
+
+  ok "Created instance '${name}' (hostname=${hostname_val}, port=${port_val}, volume=${vol_name})"
+  echo "Start it with: bin/deskpod up ${name}"
+}
+
+cmd_rm() {
+  require_docker
+  local name="${1:-}"
+  local purge="${2:-}"
+  [ -n "${name}" ] || die "Usage: bin/deskpod rm <instance-name> [--purge-data]"
+  [ "${name}" != "default" ] || die "Refusing to delete the default instance. Use 'bin/deskpod down' instead."
+  require_instance_configured "${name}"
+
+  local vol_name
+  vol_name="$(env_get "${INST_ENV}" DP_DATA_VOLUME)"
+
+  compose_run "${name}" down || true
+  rm -rf "${INSTANCES_DIR:?}/${name}"
+  ok "Removed instance config '${name}'."
+
+  if [ "${purge}" = "--purge-data" ] && [ -n "${vol_name}" ]; then
+    read -r -p "Permanently delete data volume '${vol_name}' (all logins & files)? Type YES: " confirm
+    if [ "${confirm}" = "YES" ]; then
+      docker volume rm "${vol_name}" || true
+      ok "Deleted volume '${vol_name}'."
+    else
+      info "Kept data volume '${vol_name}'."
+    fi
+  else
+    info "Data volume '${vol_name}' was preserved. Pass --purge-data to remove it."
+  fi
+}
+
+cmd_hostrun_enable() {
+  require_docker
+  local name="${1:-default}"
+  require_instance_configured "${name}"
+
+  local default_user="${USER:-$(whoami)}"
+  read -r -p "Host SSH username [${default_user}]: " hr_user
+  hr_user="${hr_user:-${default_user}}"
+  read -r -p "Host SSH port [22]: " hr_port
+  hr_port="${hr_port:-22}"
+
+  local p_type p_srv p_port p_user p_pass
+  p_type="$(env_get "${INST_ENV}" DP_PROXY_TYPE)"
+  p_srv="$(env_get "${INST_ENV}" DP_PROXY_SERVER)"
+  p_port="$(env_get "${INST_ENV}" DP_PROXY_PORT)"
+  p_user="$(env_get "${INST_ENV}" DP_PROXY_USER)"
+  p_pass="$(env_get "${INST_ENV}" DP_PROXY_PASS)"
+  [ -z "${p_type}" ] && p_type="socks"
+  [ -z "${p_srv}" ] && p_srv="host.docker.internal"
+  [ -z "${p_port}" ] && p_port="7897"
+
+  env_set "${INST_ENV}" DP_HOSTRUN_ENABLED "true"
+  env_set "${INST_ENV}" DP_HOSTRUN_USER "${hr_user}"
+  env_set "${INST_ENV}" DP_HOSTRUN_SSH_PORT "${hr_port}"
+
+  generate_singbox_config "${INST_SINGBOX}" "${p_type}" "${p_srv}" "${p_port}" "${p_user}" "${p_pass}" "true" "${hr_port}"
+  ok "Added surgical SSH rule (host.docker.internal:${hr_port}) to ${INST_SINGBOX}"
+
+  compose_run "${INST_NAME}" up -d --force-recreate
+  sleep 2
+  compose_run "${INST_NAME}" exec -u abc desktop /usr/local/bin/deskpod-hostrun-setup \
+    --user "${hr_user}" --port "${hr_port}" --os posix --non-interactive
+
+  echo ""
+  local pubkey
+  pubkey="$(compose_run "${INST_NAME}" exec -T -u abc desktop /usr/local/bin/deskpod-hostrun-setup --show-key | tr -d '\r')"
+  if [ -n "${pubkey}" ]; then
+    read -r -p "Append this public key to ~/.ssh/authorized_keys on this host now? (y/n) [y]: " ans_auth
+    if [[ ! "${ans_auth:-y}" =~ ^[Nn]$ ]]; then
+      mkdir -p "${HOME}/.ssh"
+      chmod 0700 "${HOME}/.ssh"
+      touch "${HOME}/.ssh/authorized_keys"
+      chmod 0600 "${HOME}/.ssh/authorized_keys"
+      if ! grep -Fq "${pubkey}" "${HOME}/.ssh/authorized_keys"; then
+        printf '%s\n' "${pubkey}" >> "${HOME}/.ssh/authorized_keys"
+        ok "Authorized DeskPod hostrun key in ~/.ssh/authorized_keys"
+      else
+        info "Key already present in ~/.ssh/authorized_keys"
+      fi
+    fi
+  fi
+  info "Make sure Remote Login / sshd is enabled on your host, then run: hostrun --test inside DeskPod."
+}
+
+cmd_hostrun_disable() {
+  require_docker
+  local name="${1:-default}"
+  require_instance_configured "${name}"
+
+  local p_type p_srv p_port p_user p_pass
+  p_type="$(env_get "${INST_ENV}" DP_PROXY_TYPE)"
+  p_srv="$(env_get "${INST_ENV}" DP_PROXY_SERVER)"
+  p_port="$(env_get "${INST_ENV}" DP_PROXY_PORT)"
+  p_user="$(env_get "${INST_ENV}" DP_PROXY_USER)"
+  p_pass="$(env_get "${INST_ENV}" DP_PROXY_PASS)"
+  [ -z "${p_type}" ] && p_type="socks"
+  [ -z "${p_srv}" ] && p_srv="host.docker.internal"
+  [ -z "${p_port}" ] && p_port="7897"
+
+  env_set "${INST_ENV}" DP_HOSTRUN_ENABLED "false"
+  generate_singbox_config "${INST_SINGBOX}" "${p_type}" "${p_srv}" "${p_port}" "${p_user}" "${p_pass}" "false" "22"
+  compose_run "${INST_NAME}" up -d --force-recreate net
+  ok "Disabled hostrun SSH rule on '${INST_NAME}'. Zero direct outbound routes remain."
+}
+
+usage() {
+  cat <<'EOF'
+DeskPod — Pure open-source isolated desktop environment (MIT)
+
+Usage: bin/deskpod <command> [args]
+
+Core commands:
+  setup [--yes ...]         Interactive wizard (or --yes for unattended setup)
+  up | start [instance]     Start default or named instance
+  down | stop [inst|--all]  Stop instance (or --all); preserves data volumes
+  restart [instance]        Restart instance containers
+  open [instance]           Open instance desktop in your host browser
+  status | ps               List all configured instances, ports, and states
+  logs [instance] [svc]     Follow logs (optionally specify 'net' or 'desktop')
+  doctor [instance]         Run proxy, DNS, LAN isolation, and identity checks
+
+Multi-instance & maintenance:
+  new <name>                Create a new isolated instance (own port, IP, volume)
+  rm <name> [--purge-data]  Remove a named instance (data volume kept by default)
+  proxy [instance]          Reconfigure upstream proxy for an instance
+  build [--no-cache]        Build or rebuild the desktop Docker image
+  update-claude [instance]  Update Claude Code CLI & Claude Desktop inside container
+
+Optional host bridge:
+  hostrun-enable [instance] Enable surgical SSH bridge back to host machine
+  hostrun-disable [inst]    Remove SSH bridge rule and restore full isolation
+EOF
+}
+
+CMD="${1:-help}"
+shift || true
+
+case "${CMD}" in
+  setup)            cmd_setup "$@" ;;
+  up|start)         cmd_up "$@" ;;
+  down|stop)        cmd_down "$@" ;;
+  restart)          cmd_restart "$@" ;;
+  open)             cmd_open "$@" ;;
+  status|ps)        cmd_status "$@" ;;
+  logs)             cmd_logs "$@" ;;
+  doctor)           cmd_doctor "$@" ;;
+  new)              cmd_new "$@" ;;
+  rm)               cmd_rm "$@" ;;
+  proxy)            cmd_proxy "$@" ;;
+  build)            cmd_build "$@" ;;
+  update-claude)    cmd_update_claude "$@" ;;
+  hostrun-enable)   cmd_hostrun_enable "$@" ;;
+  hostrun-disable)  cmd_hostrun_disable "$@" ;;
+  -h|--help|help)   usage ;;
+  *) err "Unknown command: ${CMD}"; echo ""; usage; exit 2 ;;
+esac

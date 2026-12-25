@@ -1,0 +1,107 @@
+{
+  "log": {
+    "level": "warn",
+    "timestamp": true
+  },
+  "dns": {
+    "servers": [
+      {
+        "tag": "dns-hosts",
+        "type": "hosts",
+        "path": [
+          "/etc/hosts"
+        ]
+      },
+      {
+        "tag": "dns-remote",
+        "type": "https",
+        "server": "1.1.1.1",
+        "server_port": 443,
+        "path": "/dns-query",
+        "detour": "proxy",
+        "tls": {
+          "enabled": true,
+          "server_name": "cloudflare-dns.com"
+        }
+      },
+      {
+        "tag": "dns-bootstrap",
+        "type": "udp",
+        "server": "1.1.1.1",
+        "server_port": 53
+      }
+    ],
+    "rules": [
+      {
+        "domain": [
+          "host.docker.internal"
+        ],
+        "server": "dns-hosts"
+      }
+    ],
+    "final": "dns-remote",
+    "strategy": "ipv4_only",
+    "independent_cache": true
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "interface_name": "tun0",
+      "address": [
+        "198.18.0.1/30",
+        "fdfe:dcba:9876::1/126"
+      ],
+      "mtu": 1500,
+      "auto_route": true,
+      "strict_route": true,
+      "stack": "gvisor",
+      "route_exclude_address": [
+        "127.0.0.0/8",
+        "172.16.0.0/12",
+        "::1/128"
+      ]
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "socks",
+      "tag": "proxy",
+      "server": "YOUR_LANDING_STATIC_OR_RESIDENTIAL_IP",
+      "server_port": 1080,
+      "version": "5",
+      "username": "YOUR_LANDING_USER",
+      "password": "YOUR_LANDING_PASS",
+      "detour": "transit"
+    },
+    {
+      "type": "socks",
+      "tag": "transit",
+      "server": "YOUR_TRANSIT_VPS_IP_OR_HOST_DOCKER_INTERNAL",
+      "server_port": 7897,
+      "version": "5"
+    }
+  ],
+  "route": {
+    "auto_detect_interface": true,
+    "default_domain_resolver": "dns-bootstrap",
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "protocol": "dns",
+        "action": "hijack-dns"
+      },
+      {
+        "protocol": "quic",
+        "action": "reject"
+      },
+      {
+        "ip_is_private": true,
+        "action": "reject"
+      }
+    ],
+    "final": "proxy"
+  }
+}

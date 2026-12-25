@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Launch Claude Desktop if installed, otherwise open claude.ai as an isolated web app.
+set -euo pipefail
+
+if command -v claude-desktop >/dev/null 2>&1; then
+  exec claude-desktop --no-sandbox --disable-gpu "$@"
+elif command -v claude-desktop-unofficial >/dev/null 2>&1; then
+  exec claude-desktop-unofficial --no-sandbox --disable-gpu "$@"
+elif [ -x /usr/lib/claude-desktop/claude-desktop ]; then
+  exec /usr/lib/claude-desktop/claude-desktop --no-sandbox --disable-gpu "$@"
+else
+  exec /usr/local/bin/deskpod-browser --app=https://claude.ai "$@"
+fi

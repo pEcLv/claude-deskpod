@@ -1,0 +1,11 @@
+# local configuration & secrets
+.env
+instances/
+proxy/sing-box.json
+*.bak
+
+# build / test output
+*.log
+__pycache__/
+.DS_Store
+Thumbs.db
