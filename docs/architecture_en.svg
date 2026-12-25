@@ -4,10 +4,10 @@
       .font { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
       .title-lg { font-size: 21px; font-weight: 700; fill: #1E293B; }
       .subtitle { font-size: 13.5px; font-weight: 400; fill: #64748B; }
-      .card-title { font-size: 16.5px; font-weight: 700; fill: #0F172A; }
-      .card-text { font-size: 13px; font-weight: 400; fill: #475569; }
+      .card-title { font-size: 15.5px; font-weight: 700; fill: #0F172A; }
+      .card-text { font-size: 12.5px; font-weight: 400; fill: #475569; }
       .docker-title { font-size: 15px; font-weight: 700; fill: #1D4ED8; }
-      .desk-title { font-size: 18.5px; font-weight: 700; fill: #1E293B; }
+      .desk-title { font-size: 17.5px; font-weight: 700; fill: #1E293B; }
       .pill-text { font-size: 13px; font-weight: 600; fill: #FFFFFF; }
       .desk-text { font-size: 13px; font-weight: 500; fill: #451A03; }
       .desk-sub { font-size: 12px; font-weight: 400; fill: #92400E; }
