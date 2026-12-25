@@ -53,7 +53,7 @@ Clone and set up https://github.com/pEcLv/claude-deskpod using a chained proxy b
 
 #### Windows
 
-Double-click [`windows\setup.bat`](windows/setup.bat) (choose `[1]` for local proxy app or `[2]` for a custom/VPS proxy), then use `windows\start.bat`, `windows\stop.bat`, `windows\doctor.bat`, and `windows\new-instance.bat`.
+Double-click [`windows\setup.bat`](windows/setup.bat) (or [`windows\chain-setup.bat`](windows/chain-setup.bat) for a local masked GUI supporting VLESS/Trojan/SS/SOCKS5 chained proxies), then use `windows\start.bat`, `windows\stop.bat`, `windows\doctor.bat`, and `windows\new-instance.bat`.
 
 #### macOS / Linux
 

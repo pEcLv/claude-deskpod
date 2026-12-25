@@ -80,6 +80,7 @@
 | 脚本 | 说明 |
 | --- | --- |
 | `windows\setup.bat` | 首次初始化配置与构建镜像 |
+| `windows\chain-setup.bat` | 本机带密码掩码的图形弹窗：配置两跳链式代理（VLESS/Trojan/SS/SOCKS5） |
 | `windows\start.bat` | 启动桌面并自动打开浏览器 |
 | `windows\stop.bat` | 停止容器（保留所有登录与数据卷） |
 | `windows\status.bat` | 查看所有实例状态、端口与代理 |
@@ -206,6 +207,7 @@ powershell -ExecutionPolicy Bypass -File windows\deskpod.ps1 proxy
 ```text
 claude-deskpod/
 ├── compose.yaml                          # 双容器核心编排（net + desktop）
+├── compose.dmi.yaml                      # 可选：裸机 Linux 覆写 /sys/devices/virtual/dmi/id
 ├── .env.example                          # 环境变量模板
 ├── LICENSE                               # MIT 开源协议
 ├── README.md / README_EN.md              # 中英文文档

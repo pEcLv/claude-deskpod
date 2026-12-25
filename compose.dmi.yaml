@@ -1,0 +1,10 @@
+# Optional Compose overlay for bare-metal Linux / macOS hosts whose kernel
+# exposes /sys/devices/virtual/dmi/id. Masks DMI with a RAM disk that
+# 20-identity populates with per-instance randomized OEM metadata.
+#
+# Usage:
+#   docker compose -f compose.yaml -f compose.dmi.yaml up -d
+services:
+  desktop:
+    tmpfs:
+      - /sys/devices/virtual/dmi/id:size=1m,mode=0755

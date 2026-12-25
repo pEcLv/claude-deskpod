@@ -277,8 +277,7 @@ generate_singbox_config() {
       }
     ],
     "final": "dns-remote",
-    "strategy": "ipv4_only",
-    "independent_cache": true
+    "strategy": "ipv4_only"
   },
   "inbounds": [
     {

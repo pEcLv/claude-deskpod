@@ -286,7 +286,6 @@ function Write-SingboxConfig {
             )
             final             = "dns-remote"
             strategy          = "ipv4_only"
-            independent_cache = $true
         }
         inbounds = @(
             [ordered]@{

@@ -89,8 +89,9 @@ RUN apt-get update && \
 
 # 2. Node.js LTS (amd64 & arm64)
 RUN mkdir -p /usr/share/keyrings && \
+    rm -f /etc/apt/sources.list.d/nodesource.sources /etc/apt/sources.list.d/nodesource.list && \
     curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
-      | gpg --dearmor -o /usr/share/keyrings/nodesource.gpg && \
+      | gpg --batch --yes --dearmor -o /usr/share/keyrings/nodesource.gpg && \
     echo "deb [signed-by=/usr/share/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR}.x nodistro main" \
       > /etc/apt/sources.list.d/nodesource.list && \
     apt-get update && \
@@ -101,7 +102,7 @@ RUN mkdir -p /usr/share/keyrings && \
 RUN ARCH="$(dpkg --print-architecture)" && \
     if [ "${ARCH}" = "amd64" ]; then \
       curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
-        | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg && \
+        | gpg --batch --yes --dearmor -o /usr/share/keyrings/google-chrome.gpg && \
       echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
         > /etc/apt/sources.list.d/google-chrome.list && \
       apt-get update && \
@@ -132,7 +133,7 @@ RUN if [ "${INSTALL_CLAUDE_DESKTOP}" = "true" ]; then \
       else \
         rm -f /etc/apt/sources.list.d/claude-desktop.list; \
         curl -fsSL https://pkg.claude-desktop-debian.dev/KEY.gpg \
-          | gpg --dearmor -o /usr/share/keyrings/claude-desktop-unofficial.gpg && \
+          | gpg --batch --yes --dearmor -o /usr/share/keyrings/claude-desktop-unofficial.gpg && \
         echo "deb [signed-by=/usr/share/keyrings/claude-desktop-unofficial.gpg arch=amd64,arm64] https://pkg.claude-desktop-debian.dev/ stable main" \
           > /etc/apt/sources.list.d/claude-desktop-unofficial.list && \
         apt-get update && \

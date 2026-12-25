@@ -86,11 +86,9 @@ services:
       # Browser tab title and the name used when installing the page as an app.
       TITLE: ${DP_UI_TITLE:-Desktop}
     shm_size: "2gb"
-    # Always mask the DMI directory with a RAM disk: 20-identity writes the
-    # per-install fake hardware identity into it and neither root nor sudo can
-    # unmount it (no SYS_ADMIN in the container).
-    tmpfs:
-      - /sys/devices/virtual/dmi/id:size=1m,mode=0755
+    # Note: On bare-metal Linux hosts that expose /sys/devices/virtual/dmi/id,
+    # you can additionally pass `-f compose.dmi.yaml` to mask DMI with a tmpfs.
+    # On Windows WSL2, the kernel does not expose host DMI under /sys at all.
     volumes:
       # Fixed resolv.conf; queries to 1.1.1.1/8.8.8.8 are captured by tun0 and
       # answered by sing-box's remote DoH through the upstream proxy.
