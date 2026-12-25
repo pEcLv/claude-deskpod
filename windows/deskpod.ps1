@@ -813,6 +813,118 @@ function Invoke-HostrunDisable([string]$Name) {
     Write-Ok "Disabled hostrun SSH bridge on '$($meta.Name)'."
 }
 
+function Find-ChromiumBrowser {
+    $candidates = @(
+        (Join-Path $env:ProgramFiles "Google\Chrome\Application\chrome.exe"),
+        (Join-Path ${env:ProgramFiles(x86)} "Google\Chrome\Application\chrome.exe"),
+        (Join-Path $env:LOCALAPPDATA "Google\Chrome\Application\chrome.exe"),
+        (Join-Path ${env:ProgramFiles(x86)} "Microsoft\Edge\Application\msedge.exe"),
+        (Join-Path $env:ProgramFiles "Microsoft\Edge\Application\msedge.exe")
+    )
+    foreach ($c in $candidates) {
+        if ($c -and (Test-Path $c)) { return $c }
+    }
+    return ""
+}
+
+function Show-GuiError([string]$Msg) {
+    Write-Err $Msg
+    try {
+        Add-Type -AssemblyName System.Windows.Forms -ErrorAction SilentlyContinue
+        [System.Windows.Forms.MessageBox]::Show(
+            $Msg,
+            "DeskPod",
+            [System.Windows.Forms.MessageBoxButtons]::OK,
+            [System.Windows.Forms.MessageBoxIcon]::Warning
+        ) | Out-Null
+    } catch {}
+}
+
+function Wait-ForDesktopHttp([int]$Port, [int]$TimeoutSec = 25) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $req = [System.Net.HttpWebRequest]::Create("http://127.0.0.1:$Port/")
+            $req.Timeout = 1500
+            $req.Method = "HEAD"
+            $resp = $req.GetResponse()
+            $resp.Close()
+            return $true
+        } catch [System.Net.WebException] {
+            if ($null -ne $_.Exception.Response) {
+                $_.Exception.Response.Close()
+                return $true
+            }
+        } catch {}
+        Start-Sleep -Milliseconds 600
+    }
+    return $false
+}
+
+function Invoke-OpenApp([string]$Name) {
+    $null = & docker info 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        Show-GuiError "Docker Desktop is not running. Please start Docker Desktop first, then double-click DeskPod again."
+        exit 1
+    }
+
+    $meta = Get-InstanceMeta $Name
+    if (-not (Test-Path $meta.EnvFile) -or -not (Test-Path $meta.Singbox)) {
+        Show-GuiError "DeskPod instance '$($meta.Name)' is not configured yet. Run windows\setup.bat or windows\chain-setup.bat first."
+        exit 1
+    }
+
+    $envMap = Read-EnvMap $meta.EnvFile
+    $port = if ($envMap["DP_PORT"] -match '^\d+$') { [int]$envMap["DP_PORT"] } else { 3000 }
+    $url  = "http://127.0.0.1:$port"
+
+    $running = & docker ps --filter "label=com.docker.compose.project=$($meta.Project)" --filter "label=com.docker.compose.service=desktop" --format "{{.State}}" 2>$null
+    if (-not ($running -contains "running")) {
+        Write-Info "Starting instance '$($meta.Name)'..."
+        Ensure-DataVolume $meta.EnvFile
+        Invoke-Compose $meta @("up", "-d")
+        Write-Info "Waiting for DeskPod web desktop on $url..."
+        [void](Wait-ForDesktopHttp -Port $port -TimeoutSec 25)
+    }
+
+    $browser = Find-ChromiumBrowser
+    if ($browser) {
+        Start-Process -FilePath $browser -ArgumentList @("--app=$url", "--window-size=1440,900")
+        Write-Ok "Opened DeskPod '$($meta.Name)' in standalone app window ($url)."
+    } else {
+        Start-Process $url
+        Write-Ok "Opened DeskPod '$($meta.Name)' in default browser ($url)."
+    }
+}
+
+function Invoke-CreateShortcut([string]$Name) {
+    $meta = Require-Instance $Name
+    $envMap = Read-EnvMap $meta.EnvFile
+    $port = if ($envMap["DP_PORT"]) { $envMap["DP_PORT"] } else { "3000" }
+
+    $desktopDir = [Environment]::GetFolderPath("Desktop")
+    if ([string]::IsNullOrWhiteSpace($desktopDir)) {
+        $desktopDir = Join-Path $env:USERPROFILE "Desktop"
+    }
+    $lnkName = if ($meta.Name -eq "default") { "DeskPod.lnk" } else { "DeskPod ($($meta.Name)).lnk" }
+    $lnkPath = Join-Path $desktopDir $lnkName
+    $psExe   = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
+    $psScript = Join-Path $ScriptDir "deskpod.ps1"
+
+    $wsh = New-Object -ComObject WScript.Shell
+    $sc  = $wsh.CreateShortcut($lnkPath)
+    $sc.TargetPath       = $psExe
+    $sc.Arguments        = "-WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File `"$psScript`" app $($meta.Name)"
+    $sc.WorkingDirectory = $RootDir
+    $sc.Description      = "Launch DeskPod isolated desktop ($($meta.Name)) at http://127.0.0.1:$port"
+    $sc.IconLocation     = "$env:SystemRoot\System32\imageres.dll,109"
+    $sc.WindowStyle      = 7
+    $sc.Save()
+
+    Write-Ok "Created Desktop shortcut: $lnkPath"
+    Write-Info "Double-click it anytime to auto-start DeskPod ($($meta.Name)) and open a standalone window."
+}
+
 function Show-Help {
     Write-Host @"
 DeskPod Windows CLI (MIT)
@@ -822,6 +934,8 @@ Usage: powershell -File windows\deskpod.ps1 <command> [args]
 Commands:
   setup [-Auto ...]           Interactive wizard (or -Auto for unattended setup)
   start | up [instance]       Start instance and open browser
+  app [instance]              Auto-start instance and open in standalone app window
+  shortcut [instance]         Create a Windows Desktop shortcut for one-click launch
   stop | down [inst | --all]  Stop instance (or --all); preserves data volumes
   restart [instance]          Restart instance
   open [instance]             Open instance desktop in default browser
@@ -844,6 +958,8 @@ switch ($Command.ToLowerInvariant()) {
     "setup"           { Invoke-Setup }
     "start"           { Invoke-Start $instArg $true }
     "up"              { Invoke-Start $instArg $false }
+    "app"             { Invoke-OpenApp $instArg }
+    "shortcut"        { Invoke-CreateShortcut $instArg }
     "stop"            { Invoke-Stop $instArg }
     "down"            { Invoke-Stop $instArg }
     "restart"         { Require-Docker; $m = Require-Instance $instArg; Invoke-Compose $m @("restart"); Write-Ok "Restarted '$($m.Name)'." }

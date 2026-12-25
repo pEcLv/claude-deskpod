@@ -81,6 +81,8 @@
 | --- | --- |
 | `windows\setup.bat` | 首次初始化配置与构建镜像 |
 | `windows\chain-setup.bat` | 本机带密码掩码的图形弹窗：配置两跳链式代理（VLESS/Trojan/SS/SOCKS5） |
+| `windows\create-shortcut.bat` | 在 Windows 桌面创建快捷方式（双击自动启动容器并以无地址栏独立窗口打开） |
+| `windows\open-app.bat` | 自动拉起容器并以无地址栏独立应用窗口打开 |
 | `windows\start.bat` | 启动桌面并自动打开浏览器 |
 | `windows\stop.bat` | 停止容器（保留所有登录与数据卷） |
 | `windows\status.bat` | 查看所有实例状态、端口与代理 |
