@@ -911,15 +911,23 @@ function Invoke-CreateShortcut([string]$Name) {
     $psExe   = Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe"
     $psScript = Join-Path $ScriptDir "deskpod.ps1"
 
+    $icoPath = Join-Path $ScriptDir "deskpod.ico"
+    $iconLoc = if (Test-Path $icoPath) { "$icoPath,0" } else { "$env:SystemRoot\System32\imageres.dll,109" }
+
     $wsh = New-Object -ComObject WScript.Shell
     $sc  = $wsh.CreateShortcut($lnkPath)
     $sc.TargetPath       = $psExe
     $sc.Arguments        = "-WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File `"$psScript`" app $($meta.Name)"
     $sc.WorkingDirectory = $RootDir
     $sc.Description      = "Launch DeskPod isolated desktop ($($meta.Name)) at http://127.0.0.1:$port"
-    $sc.IconLocation     = "$env:SystemRoot\System32\imageres.dll,109"
+    $sc.IconLocation     = $iconLoc
     $sc.WindowStyle      = 7
     $sc.Save()
+
+    try {
+        Add-Type -Namespace DeskPodWin32 -Name ShellNotify -MemberDefinition '[System.Runtime.InteropServices.DllImport("shell32.dll")] public static extern void SHChangeNotify(int wEventId, int uFlags, System.IntPtr dwItem1, System.IntPtr dwItem2);' -ErrorAction SilentlyContinue
+        [DeskPodWin32.ShellNotify]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
+    } catch {}
 
     Write-Ok "Created Desktop shortcut: $lnkPath"
     Write-Info "Double-click it anytime to auto-start DeskPod ($($meta.Name)) and open a standalone window."
