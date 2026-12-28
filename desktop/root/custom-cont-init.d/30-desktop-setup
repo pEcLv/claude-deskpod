@@ -30,13 +30,15 @@ mkdir -p "${DESKTOP_DIR}" "${USER_HOME}/.deskpod" "${USER_HOME}/.config/gtk-3.0"
 # Unlock Secret Service in the XFCE session so Claude can persist OAuth tokens.
 AUTOSTART_DIR="${USER_HOME}/.config/autostart"
 KEYRING_ENTRY="${AUTOSTART_DIR}/gnome-keyring-unlock.desktop"
-if [ ! -e "${KEYRING_ENTRY}" ]; then
+# GNOME Keyring 50 needs non-empty stdin. Migrate only our previous command.
+OLD_EXEC='Exec=sh -c "gnome-keyring-daemon --replace --unlock --components=secrets,pkcs11 < /dev/null"'
+if [ ! -L "${KEYRING_ENTRY}" ] && { [ ! -e "${KEYRING_ENTRY}" ] || grep -Fxq "$OLD_EXEC" "${KEYRING_ENTRY}"; }; then
   mkdir -p "${AUTOSTART_DIR}"
   cat > "${KEYRING_ENTRY}" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Keyring Unlock
-Exec=sh -c "gnome-keyring-daemon --replace --unlock --components=secrets,pkcs11 < /dev/null"
+Exec=sh -c "echo | gnome-keyring-daemon --replace --unlock --components=secrets,pkcs11"
 X-GNOME-Autostart-enabled=true
 EOF
   chown "${USER_UID}:${USER_GID}" "${AUTOSTART_DIR}" "${KEYRING_ENTRY}"
