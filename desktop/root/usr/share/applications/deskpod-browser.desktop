@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DeskPod Chrome
+Icon=google-chrome
+Exec=/usr/local/bin/deskpod-browser %U
+Terminal=false
+NoDisplay=true
+MimeType=x-scheme-handler/http;x-scheme-handler/https;text/html;

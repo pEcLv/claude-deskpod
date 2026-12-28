@@ -149,6 +149,12 @@ RUN if [ "${INSTALL_CLAUDE_DESKTOP}" = "true" ]; then \
 COPY --from=keyfix-builder /tmp/keyfix/deskpod-keyfix /usr/local/bin/deskpod-keyfix
 COPY root/ /
 
+# Webtop's wrapper hardcodes chromium.desktop and discards the requested URL.
+# Restore the packaged XFCE command only on images with that wrapper.
+RUN if [ -x /usr/bin/exo-open-real ] && grep -qF '/usr/share/applications/chromium.desktop' /usr/bin/exo-open; then \
+      ln -sf /usr/bin/exo-open-real /usr/bin/exo-open; \
+    fi
+
 # Optionally remove Chrome extension auto-install policy
 RUN if [ "${INSTALL_CHROME_EXT}" != "true" ]; then \
       rm -f /etc/opt/chrome/policies/managed/claude-extension.json \

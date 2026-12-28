@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Run as the desktop user so new and reused /config volumes stay user-owned.
+set -eu
+exec s6-setuidgid abc env HOME=/config XDG_CURRENT_DESKTOP=XFCE bash -eu <<'BROWSER'
+rc="$HOME/.config/xfce4/helpers.rc"
+mkdir -p "$(dirname "$rc")"
+browser=$(sed -n 's/^WebBrowser=//p' "$rc" 2>/dev/null || true)
+case "$browser" in
+  ""|debian-sensible-browser|chromium|google-chrome)
+    if grep -q '^WebBrowser=' "$rc" 2>/dev/null; then
+      sed -i 's/^WebBrowser=.*/WebBrowser=deskpod-browser/' "$rc"
+    else
+      printf '\nWebBrowser=deskpod-browser\n' >> "$rc"
+    fi ;;
+  deskpod-browser) ;;
+  *) exit 0 ;; # Keep an explicitly selected alternative browser.
+esac
+
+for mime in x-scheme-handler/http x-scheme-handler/https text/html; do
+  case "$(xdg-mime query default "$mime" || true)" in
+    ""|debian-sensible-browser.desktop|chromium.desktop|google-chrome.desktop|xfce4-web-browser.desktop)
+      xdg-mime default deskpod-browser.desktop "$mime" ;;
+  esac
+done
+BROWSER

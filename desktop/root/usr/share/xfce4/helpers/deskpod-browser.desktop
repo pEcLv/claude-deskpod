@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=X-XFCE-Helper
+Name=DeskPod Chrome
+Icon=google-chrome
+X-XFCE-Category=WebBrowser
+X-XFCE-Commands=/usr/local/bin/deskpod-browser;
+X-XFCE-CommandsWithParameter=/usr/local/bin/deskpod-browser "%s";
