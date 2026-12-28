@@ -76,6 +76,9 @@ RUN apt-get update && \
       x11-utils \
       libxtst6 \
       libx11-6 \
+      gnome-keyring \
+      libsecret-1-0 \
+      libsecret-tools \
       dbus-x11 \
       libnotify-bin \
       fonts-liberation \

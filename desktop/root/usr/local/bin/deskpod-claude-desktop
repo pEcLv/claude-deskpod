@@ -3,11 +3,11 @@
 set -euo pipefail
 
 if command -v claude-desktop >/dev/null 2>&1; then
-  exec claude-desktop --no-sandbox --disable-gpu "$@"
+  exec claude-desktop --no-sandbox --disable-gpu --password-store=gnome-libsecret "$@"
 elif command -v claude-desktop-unofficial >/dev/null 2>&1; then
-  exec claude-desktop-unofficial --no-sandbox --disable-gpu "$@"
+  exec claude-desktop-unofficial --no-sandbox --disable-gpu --password-store=gnome-libsecret "$@"
 elif [ -x /usr/lib/claude-desktop/claude-desktop ]; then
-  exec /usr/lib/claude-desktop/claude-desktop --no-sandbox --disable-gpu "$@"
+  exec /usr/lib/claude-desktop/claude-desktop --no-sandbox --disable-gpu --password-store=gnome-libsecret "$@"
 else
   exec /usr/local/bin/deskpod-browser --app=https://claude.ai "$@"
 fi
