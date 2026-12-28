@@ -742,27 +742,84 @@ function Invoke-ProxyUpdate([string]$Name) {
     }
 }
 
+# OpenSSH connects by IP after DNS resolution. Match only Docker's host gateway,
+# even when the TUN sees no domain. Use the same host-gateway mapping as net.
+function Get-HostrunGateway {
+    $hosts = & docker run --rm --pull never --network none --add-host host.docker.internal:host-gateway --entrypoint cat ghcr.io/sagernet/sing-box:latest /etc/hosts
+    if ($LASTEXITCODE -ne 0) { throw "Cannot resolve Docker host gateway." }
+    foreach ($line in $hosts) {
+        if ($line -match '^(\d+\.\d+\.\d+\.\d+)\s+host\.docker\.internal\s*$') {
+            return ([ipaddress]$Matches[1]).IPAddressToString
+        }
+    }
+    throw "Docker host gateway has no IPv4 address."
+}
+
+# Edit the instance's live configuration, never reconstruct upstreams from .env.
+function Set-HostrunRoute([string]$Path, [bool]$Enabled, [int]$Port = 22) {
+    if ($Port -lt 1 -or $Port -gt 65535) { throw "Invalid SSH port." }
+    $raw = [IO.File]::ReadAllText($Path)
+    try { $cfg = ConvertFrom-Json -InputObject $raw -ErrorAction Stop }
+    catch { throw "Invalid sing-box JSON. Configuration left unchanged." }
+    if ($cfg.outbounds -isnot [array] -or $cfg.route.rules -isnot [array]) {
+        throw "Expected sing-box outbounds and route.rules arrays."
+    }
+
+    $tag = "direct-hostrun"
+    $owned = @($cfg.outbounds | Where-Object { $_.tag -ceq $tag })
+    $routes = @($cfg.route.rules | Where-Object { $_.outbound -ceq $tag })
+    if (!$Enabled -and !$owned.Count -and !$routes.Count) { return }
+    if ($owned.Count -gt 1 -or $routes.Count -gt 1 -or $owned.Count -ne $routes.Count -or
+        ($owned.Count -and ($owned[0].type -cne "direct" -or $routes[0].network -cne "tcp" -or
+         ($routes[0].domain -join ',') -cne "host.docker.internal" -or $cfg.route.final -ceq $tag))) {
+        throw "Conflicting direct-hostrun entries. Configuration left unchanged."
+    }
+
+    $cfg.outbounds = @($cfg.outbounds | Where-Object { $_.tag -cne $tag })
+    $rules = New-Object System.Collections.ArrayList
+    foreach ($rule in $cfg.route.rules) {
+        if ($rule.outbound -cne $tag) { [void]$rules.Add($rule) }
+    }
+    if ($Enabled) {
+        $gateway = Get-HostrunGateway
+        $cfg.outbounds += [ordered]@{ type = "direct"; tag = $tag }
+        # Preserve sniff and DNS handling, then match SSH before private-IP rejection.
+        $i = 0
+        while ($i -lt $rules.Count -and $rules[$i].action -in @("sniff", "hijack-dns")) { $i++ }
+        $rules.Insert($i, [ordered]@{
+            domain = @("host.docker.internal")
+            ip_cidr = @("$gateway/32")
+            port = @($Port)
+            network = "tcp"
+            outbound = $tag
+        })
+    }
+    $cfg.route.rules = $rules.ToArray()
+    $json = ((ConvertTo-Json -InputObject $cfg -Depth 64) -replace "`r`n", "`n") + "`n"
+    if ($json -ceq $raw) { return }
+    $tmp = "$Path.$([guid]::NewGuid()).tmp"
+    try {
+        [IO.File]::WriteAllText($tmp, $json, $Utf8NoBom)
+        [IO.File]::Replace($tmp, $Path, [System.Management.Automation.Language.NullString]::Value)
+    } finally {
+        if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) }
+    }
+}
+
 function Invoke-HostrunEnable([string]$Name) {
     Require-Docker
     $meta   = Require-Instance $Name
-    $envMap = Read-EnvMap $meta.EnvFile
 
     $hrUser    = Prompt-WithDefault "Windows SSH username" $env:USERNAME
     $hrPortStr = Prompt-WithDefault "Windows OpenSSH port" "22"
     if ($hrPortStr -notmatch '^\d+$') { Fail "Invalid SSH port." }
     $hrPort = [int]$hrPortStr
 
-    $pType   = if ($envMap["DP_PROXY_TYPE"]) { $envMap["DP_PROXY_TYPE"] } else { "socks" }
-    $pServer = if ($envMap["DP_PROXY_SERVER"]) { $envMap["DP_PROXY_SERVER"] } else { "host.docker.internal" }
-    $pPort   = if ($envMap["DP_PROXY_PORT"] -match '^\d+$') { [int]$envMap["DP_PROXY_PORT"] } else { 7897 }
-    $pUser   = if ($envMap["DP_PROXY_USER"]) { $envMap["DP_PROXY_USER"] } else { "" }
-    $pPass   = if ($envMap["DP_PROXY_PASS"]) { $envMap["DP_PROXY_PASS"] } else { "" }
-
+    Set-HostrunRoute -Path $meta.Singbox -Enabled $true -Port $hrPort
     Set-EnvKey $meta.EnvFile "DP_HOSTRUN_ENABLED"  "true"
     Set-EnvKey $meta.EnvFile "DP_HOSTRUN_USER"     $hrUser
     Set-EnvKey $meta.EnvFile "DP_HOSTRUN_SSH_PORT" "$hrPort"
 
-    Write-SingboxConfig -OutFile $meta.Singbox -ProxyType $pType -ProxyServer $pServer -ProxyPort $pPort -ProxyUser $pUser -ProxyPass $pPass -HostrunEnabled $true -HostrunPort $hrPort
     Write-Ok "Enabled surgical SSH route (host.docker.internal:$hrPort) in $($meta.Singbox)"
 
     Invoke-Compose $meta @("up", "-d", "--force-recreate")
@@ -799,17 +856,9 @@ function Invoke-HostrunEnable([string]$Name) {
 function Invoke-HostrunDisable([string]$Name) {
     Require-Docker
     $meta   = Require-Instance $Name
-    $envMap = Read-EnvMap $meta.EnvFile
-
-    $pType   = if ($envMap["DP_PROXY_TYPE"]) { $envMap["DP_PROXY_TYPE"] } else { "socks" }
-    $pServer = if ($envMap["DP_PROXY_SERVER"]) { $envMap["DP_PROXY_SERVER"] } else { "host.docker.internal" }
-    $pPort   = if ($envMap["DP_PROXY_PORT"] -match '^\d+$') { [int]$envMap["DP_PROXY_PORT"] } else { 7897 }
-    $pUser   = if ($envMap["DP_PROXY_USER"]) { $envMap["DP_PROXY_USER"] } else { "" }
-    $pPass   = if ($envMap["DP_PROXY_PASS"]) { $envMap["DP_PROXY_PASS"] } else { "" }
-
+    Set-HostrunRoute -Path $meta.Singbox -Enabled $false
     Set-EnvKey $meta.EnvFile "DP_HOSTRUN_ENABLED" "false"
-    Write-SingboxConfig -OutFile $meta.Singbox -ProxyType $pType -ProxyServer $pServer -ProxyPort $pPort -ProxyUser $pUser -ProxyPass $pPass -HostrunEnabled $false -HostrunPort 22
-    Invoke-Compose $meta @("up", "-d", "--force-recreate", "net")
+    Invoke-Compose $meta @("up", "-d", "--force-recreate", "net", "desktop")
     Write-Ok "Disabled hostrun SSH bridge on '$($meta.Name)'."
 }
 
